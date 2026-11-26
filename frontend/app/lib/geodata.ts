@@ -35,6 +35,7 @@ export type GeoLayer = {
 // Order of the groups in the layer panel
 export const GEO_GROUPS = [
   'Fuels and terrain (LANDFIRE, 30 m)',
+  'Fuels, earlier LANDFIRE editions (fire replays)',
   'Modelled wildfire hazard (USFS WRC, 30 m)',
   'Fire weather 2000-2025 (gridMET, 4 km)',
   'Imagery and vegetation',

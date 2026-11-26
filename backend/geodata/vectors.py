@@ -119,7 +119,9 @@ def ingest_ignitions():
     g["cause"] = g.get("FireCauseID_label")
     g["cause_detail"] = g.get("FireCauseGeneralID_label")
     g["acres"] = g["FinalAcres"].fillna(g["IncidentSize"])
-    g["discovered"] = pd.to_datetime(g["FireDiscoveryDateTime"], unit="ms", errors="coerce").dt.strftime("%Y-%m-%d")
+    t = pd.to_datetime(g["FireDiscoveryDateTime"], unit="ms", errors="coerce", utc=True)
+    g["discovered"] = t.dt.strftime("%Y-%m-%d")
+    g["discovered_utc"] = t.dt.strftime("%Y-%m-%dT%H:%MZ")  # discovery time, UTC (fire replays need the hour)
     for c in ("POOLandownerCategory", "PredominantFuelGroup"):  # keep the readable label only
         if c + "_label" in g:
             g[c] = g.pop(c + "_label")

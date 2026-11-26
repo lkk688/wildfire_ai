@@ -71,3 +71,39 @@ box to `AOIS` in `backend/firesim/landscape.py`.
 `simulate_fire_spread` run one fire from an ignition point (about 1 s). They return the burned area, hourly perimeters,
 flame lengths, crown-fire share and buildings exposed. Weather that is not given defaults to the cell's fire-weather-day
 conditions: 90th-percentile wind from the most common direction, 10th-percentile humidity and 100-h moisture.
+
+## Historical replays
+
+`backend/firesim/replay.py` replays the first 24 hours of past fires that have CAL FIRE damage-inspection (DINS)
+records, as a check of the model against what happened.
+
+- **Inputs known before the fire**:
+  - LANDFIRE fuels from the edition before the fire: LF2016 for 2017–2020, LF2023 for 2024, LF2025 for 2025;
+  - the NIFC InFORM point of origin and discovery time;
+  - hourly HRRR wind, humidity and temperature (1-h forecasts from the previous hour's run);
+  - gridMET 100-h moisture.
+- **Spread**: the minimum-travel-time front restarts every hour with that hour's weather, and the replay adds ember
+  spotting. Cells with crown fire or flames of 2.5 m or more throw embers downwind, to k × U10 (capped at 2 km). The
+  ensemble covers 5 origins (±300 m) and 3 wind scales (0.8, 1.0, 1.2).
+- **Checks**:
+  - overlap of the simulated area with the final CAL FIRE FRAP perimeter;
+  - AUROC for destroyed vs not destroyed, using DINS damage only as the outcome, never inspector attributes. Two
+    sets of structures are scored: the DINS-surveyed structures, and a regional set that adds building footprints
+    outside the final perimeter.
+- **Baselines** use only pre-fire information: building density, distance to wildland fuel, wildland-fuel share
+  within 100 m, and distance to the origin.
+- **Fire split**: method choices (for example the spotting coefficient) were made on 2017–2020 fires. The 2024–2025
+  fires were then run once with the settings frozen.
+
+```bash
+python -m backend.firesim.replay tubbs_2017                      # one fire, current protocol
+python scripts/firesim/replay_summary.py                         # perimeter and AUROC table of all replays
+python scripts/firesim/structure_features.py --universe regional --tag _spot100
+```
+
+### Cross-check against Pyretechnics
+
+`scripts/firesim/xval_export.py` writes two landscapes and four weather cases together with our fire behaviour.
+`scripts/firesim/xval_pyretechnics.py` computes the same cases with
+[Pyretechnics](https://github.com/pyregence/pyretechnics). It runs in its own environment, which needs Python 3.11 and
+numpy 1.26. `scripts/firesim/xval_compare.py` then compares spread rate, flame length, fire type and burned area.

@@ -164,6 +164,24 @@ RASTERS = {
 
 RASTERS["fuel_model"]["legend_swatches"] = FBFM40_GROUPS
 
+# Earlier LANDFIRE editions, fetched where they are used: fire replays need the fuels as they were before the fire
+# (LF2016 for fires 2017-2020, LF2023 for 2024). Same encoding as the current edition.
+LF_EDITIONS = {"lf2016": "LF2016", "lf2023": "LF2023"}
+for _suffix, _ed in LF_EDITIONS.items():
+    for _lid in ("fuel_model", "canopy_cover", "canopy_height_lf", "canopy_base_height", "canopy_bulk_density"):
+        _spec = dict(RASTERS[_lid])
+        _spec.update(title=f"{_spec['title']} ({_ed})", group="Fuels, earlier LANDFIRE editions (fire replays)",
+                     prefetch=False, date=_ed, src={"fetch": "landfire_wcs",
+                                                    "coverage": _spec["src"]["coverage"].replace("LF2025", _ed)})
+        RASTERS[f"{_lid}_{_suffix}"] = _spec
+
+
+def fuel_layer(base_id, year):
+    """Layer id of the LANDFIRE edition that shows the landscape before a fire in `year`."""
+    if base_id not in ("fuel_model", "canopy_cover", "canopy_height_lf", "canopy_base_height", "canopy_bulk_density"):
+        return base_id
+    return f"{base_id}_lf2016" if year <= 2020 else f"{base_id}_lf2023" if year <= 2024 else base_id
+
 # ---- fire weather from gridMET (built by build.py into derived/fireweather_gridmet.tif)
 GM = dict(group="Fire weather 2000-2025 (gridMET, 4 km)", kind="continuous", dtype="float32", nodata=-9999.0,
           scale=None, res=500, max_level=2, prefetch=True, source="gridMET (Abatzoglou 2013), University of Idaho",
