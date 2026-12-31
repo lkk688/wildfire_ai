@@ -29,6 +29,7 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import requests
+from backend.deployment import user_agent
 
 log = logging.getLogger("noaa_grid")
 
@@ -47,7 +48,7 @@ HRRR_REFRESH_H = int(os.environ.get("WX_HRRR_REFRESH_H", "3"))
 MPS_TO_MPH = 2.2369363
 
 _http = requests.Session()
-_http.headers["User-Agent"] = "wildfire-ai-map/1.0"
+_http.headers["User-Agent"] = user_agent()
 _lock = threading.Lock()
 _status: Dict = {"state": "idle", "last_cycle_utc": None, "error": None, "downloaded_mb": 0.0, "hours": 0}
 

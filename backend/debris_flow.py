@@ -30,9 +30,10 @@ import numpy as np
 import requests
 
 from backend.geodata.config import DERIVED, RAW
+from backend.deployment import user_agent
 
 log = logging.getLogger("debris_flow")
-UA = {"User-Agent": "wildfire-ai-map/1.0"}
+UA = {"User-Agent": user_agent()}
 SB_ITEMS = "https://www.sciencebase.gov/catalog/items"
 COLLECTIONS = {"pwfdf": "6818f950d4be0208bc3e0165",   # 2025 onward, GeoJSON per assessment
                "2024": "68c325ebd4be0260db1940bf"}    # 2024 archive, shapefiles per assessment

@@ -9,7 +9,6 @@ import RiskDriversChart from './components/RiskDriversChart';
 import DataCatalogModal from './components/DataCatalogModal';
 import ModelEvaluationModal from './components/ModelEvaluationModal';
 import AICopilotDrawer from './components/AICopilotDrawer';
-import VisionBenchmarkView from './components/VisionBenchmarkView';
 import GuideModal from './components/GuideModal';
 import MapLegend from './components/MapLegend';
 import TimeSlider from './components/TimeSlider';
@@ -17,8 +16,12 @@ import PlaceSearch from './components/PlaceSearch';
 import { WeatherStore } from './lib/weatherStore';
 import type { WxVar } from './lib/weatherVars';
 import { REGIONS } from './lib/api';
+import { MODULES } from './lib/modules';
 import type { LayerToggles, RainHours, MapCommand } from './components/MapView';
 import type { LayerState } from './lib/api';
+
+// Loaded only when the VLM view is opened (and never in builds without the vision module).
+const VisionBenchmarkView = dynamic(() => import('./components/VisionBenchmarkView'));
 
 const MapView = dynamic(() => import('./components/MapView'), {
   ssr: false,
@@ -46,7 +49,7 @@ export default function Home() {
   const [appMode, setAppMode] = useState<'map' | 'vision'>('map');
 
 
-  const [activeLayer, setActiveLayer] = useState<'1yr' | '5yr' | 'none'>('1yr');
+  const [activeLayer, setActiveLayer] = useState<'1yr' | '5yr' | 'none'>(MODULES.partner ? '1yr' : 'none');
   const [selectedRegion, setSelectedRegion] = useState<string>('san_bruno');
   const [layers, setLayers] = useState<LayerToggles>(FIRE_LAYERS);
   const [hazard, setHazardState] = useState<Hazard>('wildfire');
@@ -105,11 +108,11 @@ export default function Home() {
   // Shareable views: ?mode=vision | ?region=santa_cruz&layers=fhsz,slope&bw=5yr&lat=37.1&lng=-122.1&z=15
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('mode') === 'vision' || params.get('case')) setAppMode('vision');
+    if (MODULES.vision && (params.get('mode') === 'vision' || params.get('case'))) setAppMode('vision');
     const r = params.get('region');
     if (r) setSelectedRegion(r);
     const bw = params.get('bw');
-    if (bw === '1yr' || bw === '5yr' || bw === 'none') setActiveLayer(bw);
+    if (MODULES.partner && (bw === '1yr' || bw === '5yr' || bw === 'none')) setActiveLayer(bw);
     if (params.get('hazard') === 'storm') {
       setHazardState('storm');
       setLayers(STORM_LAYERS);
@@ -129,7 +132,7 @@ export default function Home() {
     const geo = params.get('geo');
     if (geo) setGeoLayers(geo.split(',').filter(Boolean));
     const lat = parseFloat(params.get('lat') || ''), lng = parseFloat(params.get('lng') || ''), z = parseInt(params.get('z') || '', 10);
-    if (params.get('panel') === 'eval') setIsModelEvalOpen(true);
+    if (MODULES.partner && params.get('panel') === 'eval') setIsModelEvalOpen(true);
     if (params.get('panel') === 'sources') setIsDataCatalogOpen(true);
     if (Number.isFinite(lat) && Number.isFinite(lng)) setInitialView({ lat, lng, zoom: Number.isFinite(z) ? z : 14 });
     // First visit: show the guide, unless the link points somewhere specific (?guide=1 forces it, ?guide=0 hides it).
@@ -168,6 +171,7 @@ export default function Home() {
           <span className="md:hidden">Map</span>
         </button>
 
+        {MODULES.vision && (
         <button
           id="nav-btn-vision"
           onClick={() => setAppMode('vision')}
@@ -181,6 +185,7 @@ export default function Home() {
           <span className="hidden md:inline">VLM Evaluation (held-out fires)</span>
           <span className="md:hidden">AI eval</span>
         </button>
+        )}
 
         <button
           id="nav-btn-guide"
@@ -215,7 +220,7 @@ export default function Home() {
             layerStats={layerStats}
             onOpenDataCatalog={() => setIsDataCatalogOpen(true)}
             onOpenModelEvaluation={() => setIsModelEvalOpen(true)}
-            onSwitchToVision={() => setAppMode('vision')}
+            onSwitchToVision={MODULES.vision ? () => setAppMode('vision') : undefined}
             wxField={wxField}
             setWxField={setWxField}
             geoLayers={geoLayers}
@@ -323,16 +328,16 @@ export default function Home() {
           />
 
           {/* Off-the-Shelf Model Evaluation & Gap Analysis Modal */}
-          <ModelEvaluationModal
+          {MODULES.partner && <ModelEvaluationModal
             isOpen={isModelEvalOpen}
             onClose={() => setIsModelEvalOpen(false)}
             selectedRegion={selectedRegion}
-          />
+          />}
         </>
-      ) : (
+      ) : MODULES.vision ? (
         /* Dedicated VLM Vision & Physical Fire Reasoning Application */
         <VisionBenchmarkView onSwitchToMap={() => setAppMode('map')} />
-      )}
+      ) : null}
 
       <GuideModal
         open={guideOpen}
@@ -341,13 +346,13 @@ export default function Home() {
           if (m === 'storm') {
             setAppMode('map');
             setHazard('storm');
-          } else setAppMode(m);
+          } else setAppMode(m === 'vision' && !MODULES.vision ? 'map' : m);
           closeGuide();
         }}
       />
 
       {/* Floating AI Hazard Copilot (Accessible in both Map and Vision modes) */}
-      <AICopilotDrawer selectedRegion={selectedRegion} />
+      {MODULES.copilot && <AICopilotDrawer selectedRegion={selectedRegion} />}
     </main>
   );
 }

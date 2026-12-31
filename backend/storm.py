@@ -32,8 +32,9 @@ from zoneinfo import ZoneInfo
 import numpy as np
 
 from backend import live_sources as live
+from backend.deployment import user_agent
 
-UA = {"User-Agent": "wildfire-ai-map/1.0"}
+UA = {"User-Agent": user_agent()}
 
 # ----------------------------------------------------------------------------- observed rainfall (MRMS)
 MRMS = "https://noaa-mrms-pds.s3.amazonaws.com"
@@ -352,7 +353,7 @@ def road_incidents() -> dict:
 
 # ----------------------------------------------------------------------------- coastal water levels (NOAA CO-OPS)
 COOPS = "https://api.tidesandcurrents.noaa.gov"
-_COOPS_APP = "wildfire-ai-map"
+_COOPS_APP = "natural-hazards-map"
 
 
 def _coops(params: dict) -> dict:

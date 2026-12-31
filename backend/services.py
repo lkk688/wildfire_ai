@@ -14,6 +14,7 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+from backend import deployment as deploy
 from backend import live_sources as live
 from src.data_fetchers import crop_bellwether_by_bbox
 
@@ -59,6 +60,8 @@ class GISDataService:
 
     # ------------------------------------------------------------------ Bellwether (real partner raster)
     def bellwether_coverage(self) -> Optional[Tuple[float, float, float, float]]:
+        if not deploy.enabled("partner"):
+            return None  # public deployment: partner data is never served, even if the files are present
         try:
             import rasterio
             with rasterio.open(_bw_path(False)) as src:
@@ -95,6 +98,8 @@ class GISDataService:
         return layer
 
     def bellwether_at(self, lat: float, lon: float) -> Optional[Dict]:
+        if not deploy.enabled("partner"):
+            return None
         try:
             import rasterio
             out = {}
@@ -199,7 +204,8 @@ class GISDataService:
             parts[name] = fn
 
         part("live_weather", lambda: self.get_weather(lat, lng))
-        part("bellwether", lambda: self.bellwether_at(lat, lng))
+        if deploy.enabled("partner"):
+            part("bellwether", lambda: self.bellwether_at(lat, lng))
         part("usda_burn_probability", lambda: live.wrc_bp_at(lat, lng))
         part("fhsz", lambda: live.fhsz_at(lat, lng))
         part("land_cover", lambda: live.land_cover_around(lat, lng, max(radius_m, 50.0)))
@@ -246,11 +252,15 @@ class GISDataService:
 
     # ------------------------------------------------------------------ catalog and status
     def get_data_catalog(self) -> List[Dict]:
-        return live.SOURCES
+        if deploy.enabled("partner"):
+            return live.SOURCES
+        return [r for r in live.SOURCES if r.get("id") != "bellwether"]
 
     def check_sources(self, region: str) -> List[Dict]:
         c = REGION_BOUNDS.get(region, REGION_BOUNDS["san_bruno"])["center"]
         rows = live.check_all(region_bbox(region), c[0], c[1])
+        if not deploy.enabled("partner"):
+            return [r for r in rows if r["id"] != "bellwether"]
         cov = self.bellwether_coverage()
         for r in rows:
             if r["id"] == "bellwether":

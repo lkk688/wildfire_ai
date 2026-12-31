@@ -1,0 +1,22 @@
+# FastAPI backend. Install: sudo cp hazardmap-api.service /etc/systemd/system/ && sudo systemctl enable --now hazardmap-api
+[Unit]
+Description=Natural Hazards map API (FastAPI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=hazardmap
+WorkingDirectory=/srv/hazardmap/app
+EnvironmentFile=/etc/hazardmap/hazardmap.env
+# One process: the NOAA weather ingest runs as a background thread in it, and the request limits and caches are
+# per process. Requests are served by its thread pool.
+ExecStart=/srv/hazardmap/venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1 --timeout-keep-alive 30
+Restart=always
+RestartSec=5
+# Keep a runaway request from taking the whole server down
+MemoryMax=6G
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

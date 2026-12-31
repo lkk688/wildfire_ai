@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { API_BASE, REGIONS, LayerState, getJSON } from '../lib/api';
+import { MODULES } from '../lib/modules';
 import { WindParticles, ScalarField } from '../lib/windParticles';
 import { swrJSON, CacheMeta } from '../lib/cache';
 import { WeatherStore } from '../lib/weatherStore';
@@ -120,7 +121,7 @@ export default function MapView({
     // Keyless Esri basemaps (the CARTO tiles used before now require an API key)
     const esri = (svc: string) => `https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`;
     const data =
-      'Bellwether (X), NIFC, CAL FIRE, NASA FIRMS, CDEC, NOAA HRRR & NBM (NOAA Open Data on AWS), NOAA NWS, USGS 3DEP, USDA Forest Service WRC, Copernicus Sentinel-2/Esri, ESA WorldCover, Microsoft Building Footprints';
+      (MODULES.partner ? 'Bellwether (X), ' : '') + 'NIFC, CAL FIRE, NASA FIRMS, CDEC, NOAA HRRR & NBM (NOAA Open Data on AWS), NOAA NWS, USGS 3DEP, USDA Forest Service WRC, Copernicus Sentinel-2/Esri, ESA WorldCover, Microsoft Building Footprints';
     const dark = L.layerGroup([
       L.tileLayer(esri('Canvas/World_Dark_Gray_Base'), { maxZoom: 19, maxNativeZoom: 16, attribution: `Esri, HERE, Garmin, OSM | ${data}` }),
       L.tileLayer(esri('Canvas/World_Dark_Gray_Reference'), { maxZoom: 19, maxNativeZoom: 16 }),

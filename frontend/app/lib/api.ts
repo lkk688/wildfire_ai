@@ -1,5 +1,6 @@
 // Backend base URL. Set NEXT_PUBLIC_API_BASE at build time to point the UI at another backend.
-export const API_BASE: string = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8000';
+// An empty value means the same origin (the API behind the same domain at /api/).
+export const API_BASE: string = process.env.NEXT_PUBLIC_API_BASE ?? 'http://localhost:8000';
 
 // Region boxes shared with the backend (backend/services.py REGION_BOUNDS): [min_lon, min_lat, max_lon, max_lat]
 export const REGIONS: Record<string, { name: string; center: [number, number]; bbox: [number, number, number, number] }> = {

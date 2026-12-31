@@ -6,6 +6,7 @@ results include their source and time so the model can cite them.
 from typing import Any, Dict, List, Optional
 
 from backend import live_sources as live
+from backend import deployment as deploy
 from backend.services import REGION_BOUNDS, GISDataService, region_bbox
 
 REGIONS = ["san_bruno", "san_jose", "santa_cruz"]
@@ -26,6 +27,12 @@ class WildfireToolRegistry:
         self.default_region = "san_bruno"
 
     def get_tool_definitions(self) -> List[Dict[str, Any]]:
+        defs = self._tool_definitions()
+        if not deploy.enabled("partner"):
+            defs = [d for d in defs if d["function"]["name"] != "get_model_evaluation"]
+        return defs
+
+    def _tool_definitions(self) -> List[Dict[str, Any]]:
         return [
             _fn("get_live_weather", "Current NOAA HRRR temperature, humidity, wind and gusts (NOAA open data; Open-Meteo outside California) plus active "
                 "National Weather Service alerts such as Red Flag Warnings, at a point or the region centre.",

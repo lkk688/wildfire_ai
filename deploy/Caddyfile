@@ -1,0 +1,44 @@
+# Caddy reverse proxy for the public map. Caddy gets and renews the HTTPS certificate on its own.
+# Install: copy to /etc/caddy/Caddyfile (or import it from there), then `sudo systemctl reload caddy`.
+# The DNS A record of the subdomain must point at this server first.
+
+# Behind Cloudflare (orange cloud), uncomment so {client_ip} is the visitor, not Cloudflare. The current ranges are at
+# https://www.cloudflare.com/ips/ ; list them all after "static".
+# {
+#     servers {
+#         trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22
+#         client_ip_headers CF-Connecting-IP
+#     }
+# }
+
+hazardmap.forgengi.org {
+	encode zstd gzip
+
+	# API and the overlay images it renders (FastAPI on port 8000). X-Real-IP feeds the per-visitor request limits.
+	@api path /api/* /static/*
+	handle @api {
+		reverse_proxy 127.0.0.1:8000 {
+			header_up X-Real-IP {client_ip}
+		}
+	}
+
+	# Everything else: the Next.js site on port 3000
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(self), camera=(), microphone=()"
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/hazardmap.log {
+			roll_size 50MiB
+			roll_keep 5
+		}
+	}
+}

@@ -1,6 +1,7 @@
 'use client';
 
 import { API_BASE } from '../lib/api';
+import { MODULES } from '../lib/modules';
 
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -157,7 +158,7 @@ export default function AICopilotDrawer({ selectedRegion }: AICopilotDrawerProps
             ? [
                 'What are the current wind, humidity and fuel moisture here?',
                 'Are there active fires or satellite hotspots in California right now?',
-                'Where do Bellwether and the CAL FIRE FHSZ map disagree in this region?',
+                ...(MODULES.partner ? ['Where do Bellwether and the CAL FIRE FHSZ map disagree in this region?'] : []),
               ]
             : [
                 'How can I qualify for mandatory California insurance discounts?',
@@ -177,15 +178,14 @@ My tools query the same live sources as the map:
 * **NOAA HRRR** and **NBM** weather and wind (NOAA open data) and **NWS** alerts such as Red Flag Warnings
 * **CDEC RAWS** 10-h fuel moisture, hourly
 * **Active fires**: CAL FIRE incidents, NIFC perimeters, NASA FIRMS satellite detections
-* **Location context**: FHSZ zone, USDA annual burn probability, land cover, past fires, building footprints, slope, and Bellwether (pilot area)
+* **Location context**: FHSZ zone, USDA annual burn probability, land cover, past fires, building footprints, slope${MODULES.partner ? ', and Bellwether (pilot area)' : ''}
 
 Ask about current conditions, active fires or a specific location.`
           : `### 🏡 Resident mode
 I can look up, from public data:
 * The **fire hazard zone** and **past fires** at a location
 * **Current weather, alerts and fuel moisture** near you
-* How **Bellwether's forecast** compares with the CAL FIRE hazard map (pilot area)
-* General **home-hardening and defensible-space** guidance (CDI, CAL FIRE)
+${MODULES.partner ? "* How **Bellwether's forecast** compares with the CAL FIRE hazard map (pilot area)\n" : ''}* General **home-hardening and defensible-space** guidance (CDI, CAL FIRE)
 
 I do not have insurance scores or property records.`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -246,7 +246,7 @@ I do not have insurance scores or property records.`,
         const errorMsg: Message = {
           id: (Date.now() + 1).toString(),
           role: 'assistant',
-          content: `⚠️ **AI Response Error**: ${resData.error || 'Failed to generate answer. Please verify backend connection.'}`,
+          content: `⚠️ **AI Response Error**: ${resData.error || resData.detail || 'Failed to generate answer. Please verify backend connection.'}`,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         };
         setMessages((prev) => [...prev, errorMsg]);

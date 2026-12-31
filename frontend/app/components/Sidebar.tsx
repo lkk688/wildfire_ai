@@ -12,6 +12,7 @@ import { bellwetherCategories } from '../lib/legend';
 import { LayerState, REGIONS, getJSON } from '../lib/api';
 import { WX_ORDER, WX_VARS, WxVar } from '../lib/weatherVars';
 import DataLayersPanel from './DataLayersPanel';
+import { MODULES, PUBLIC_SITE } from '../lib/modules';
 
 interface SidebarProps {
   activeLayer: '1yr' | '5yr' | 'none';
@@ -262,7 +263,7 @@ export default function Sidebar({
           </select>
         </div>
 
-        {hazard === 'wildfire' && <button onClick={onOpenModelEvaluation} className="w-full mt-2.5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-orange-500/25 via-slate-800 to-purple-500/25 hover:from-orange-500/35 hover:to-purple-500/35 border border-orange-500/40 text-xs font-bold text-orange-200 flex items-center justify-center gap-2">
+        {MODULES.partner && hazard === 'wildfire' && <button onClick={onOpenModelEvaluation} className="w-full mt-2.5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-orange-500/25 via-slate-800 to-purple-500/25 hover:from-orange-500/35 hover:to-purple-500/35 border border-orange-500/40 text-xs font-bold text-orange-200 flex items-center justify-center gap-2">
           <Scale className="w-4 h-4 text-orange-400" /> Bellwether vs FHSZ analysis
         </button>}
         <button onClick={onOpenDataCatalog} className="w-full mt-2 py-2 px-3 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300 flex items-center justify-center gap-2">
@@ -325,6 +326,7 @@ export default function Sidebar({
           ))}
         </div>
 
+        {MODULES.partner && (
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2.5">
             <Layers className="w-4 h-4 text-orange-400" /> Bellwether hazard model (100 m)
@@ -345,6 +347,7 @@ export default function Sidebar({
           </div>
           <StatusLine s={layerStatus.bellwether} />
         </div>
+        )}
 
         <div className="space-y-2">
           <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Live layers</div>
@@ -380,6 +383,7 @@ export default function Sidebar({
 
         <DataLayersPanel geoLayers={geoLayers} setGeoLayers={setGeoLayers} geoOpacity={geoOpacity} setGeoOpacity={setGeoOpacity} mapZoom={mapZoom} />
 
+        {MODULES.partner && (<>
         <div className="space-y-1.5 bg-slate-900/40 p-2.5 rounded-xl border border-slate-800/80">
           <div className="flex items-center justify-between text-xs text-slate-300">
             <span className="flex items-center gap-1.5 font-medium"><Eye className="w-3.5 h-3.5 text-slate-400" /> Bellwether opacity</span>
@@ -411,6 +415,14 @@ export default function Sidebar({
           </div>
           <div className="text-[10px] text-slate-500 px-1">Annual probability of a 100 m cell being inside a fire perimeter; percentages are the share of cells with values in view.</div>
         </div>
+        </>)}
+        {PUBLIC_SITE && (
+          <div id="site-notice" className="text-[10px] text-slate-500 leading-snug border-t border-slate-800 pt-3">
+            A non-commercial research project. Not an official warning service: in an emergency call 911, and follow alerts
+            from the National Weather Service and your county. Data come from the public sources listed under Data sources and
+            can be delayed or incomplete.
+          </div>
+        )}
       </div>
     </aside>
   );

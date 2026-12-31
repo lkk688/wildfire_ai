@@ -1,0 +1,18 @@
+# Next.js frontend (after `npm ci && npm run build` in frontend/, see README.md).
+# Install: sudo cp hazardmap-web.service /etc/systemd/system/ && sudo systemctl enable --now hazardmap-web
+[Unit]
+Description=Natural Hazards map website (Next.js)
+After=network-online.target hazardmap-api.service
+
+[Service]
+User=hazardmap
+WorkingDirectory=/srv/hazardmap/app/frontend
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/npm run start -- -p 3000 -H 127.0.0.1
+Restart=always
+RestartSec=5
+MemoryMax=1G
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

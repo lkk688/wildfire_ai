@@ -8,13 +8,14 @@ Microsoft building footprints. See backend/live_sources.py.
 import os
 from pathlib import Path
 from typing import Optional, List, Dict, Any
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from backend import deployment as deploy
 from backend import live_sources as live
 from backend import heldout
 from backend import weather_forecast as wx
@@ -35,11 +36,30 @@ app = FastAPI(
     version="1.5.0",
 )
 
+_limiter = deploy.RateLimiter()
+
+
+@app.middleware("http")
+async def public_site_guard(request: Request, call_next):
+    """Modules switched off for this deployment answer 404; per-client request limits (see backend/deployment.py)."""
+    path = request.url.path
+    if path.startswith("/api/") and request.method != "OPTIONS":
+        mod = deploy.module_of(path)
+        if not deploy.enabled(mod):
+            return JSONResponse({"detail": "This feature is not part of this deployment."}, status_code=404)
+        hit = _limiter.check(deploy.client_ip(request.client.host if request.client else None, request.headers), path)
+        if hit:
+            wait, reason = hit
+            return JSONResponse({"detail": reason}, status_code=429, headers={"Retry-After": str(wait)})
+    return await call_next(request)
+
+
+# The app sends no cookies or credentials, so CORS never needs allow_credentials.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=deploy.allowed_origins(),
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 app.add_middleware(GZipMiddleware, minimum_size=2000)  # forecast tiles and GeoJSON compress ~4-5x
@@ -100,7 +120,7 @@ def root():
 def health_check():
     return {
         "status": "healthy",
-        "ref_data_available": gis_service.ref_data_dir.exists(),
+        "modules": sorted(deploy.modules()),
     }
 
 
@@ -402,7 +422,7 @@ def geodata_catalog():
 @app.get("/api/geodata/tiles/{layer_id}/{z}/{x}/{y}.png")
 def geodata_tile(layer_id: str, z: int, x: int, y: int):
     """Web-map tile drawn from the local cache (fetched from the public source on first view)."""
-    from fastapi.responses import Response
+    from fastapi.responses import JSONResponse, Response
     from backend.geodata import render
     try:
         data = render.tile_png(layer_id, z, x, y)

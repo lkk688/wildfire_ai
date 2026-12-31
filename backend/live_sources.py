@@ -35,11 +35,12 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 import requests
+from backend.deployment import user_agent
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = BASE_DIR / "backend" / "static"
 BUILDINGS_PARQUET = BASE_DIR / "data" / "ms_buildings_bayarea.parquet"
-HEADERS = {"User-Agent": "wildfire-ai-research-demo/1.0 (academic research prototype)"}
+HEADERS = {"User-Agent": user_agent()}
 CA_BBOX = (-124.5, 32.4, -114.1, 42.1)  # min_lon, min_lat, max_lon, max_lat
 
 Bbox = Tuple[float, float, float, float]

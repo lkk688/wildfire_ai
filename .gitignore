@@ -65,3 +65,6 @@ backend/static/ndvi_*.png
 
 # Server-side cache of live data (HRRR points etc.)
 /backend/cache/
+
+# Filled-in deployment settings (keys, contact)
+deploy/*.env

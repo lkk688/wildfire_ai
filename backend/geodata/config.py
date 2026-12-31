@@ -2,6 +2,7 @@
 import os
 from functools import lru_cache
 from pathlib import Path
+from backend.deployment import user_agent
 
 ROOT = Path(os.environ.get("GEODATA_ROOT", "/data/wildfire_benchmark_data/ca"))
 TILES = ROOT / "tiles"        # raster pyramid: tiles/<layer>/L<level>/<i>_<j>.tif (or .empty)
@@ -14,7 +15,7 @@ BOUNDARY = ROOT / "ca_boundary_3310.gpkg"
 CRS = "EPSG:3310"             # California (Teale) Albers, metres
 X0, Y0 = -420_000.0, 500_000.0  # top-left corner of the tile grid; covers the state with margin
 TILE = 512                    # pixels per tile side at every level
-UA = {"User-Agent": "wildfire-ai-geodata/1.0"}
+UA = {"User-Agent": user_agent("natural-hazards-geodata/1.0")}
 
 
 def tile_size_m(base_res: float, level: int) -> float:

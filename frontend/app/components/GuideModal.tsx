@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Eye, Map, X, MousePointerClick, Layers, MapPin, Bot, ListChecks, ImageIcon, ChevronRight, Play } from 'lucide-react';
 import { getJSON } from '../lib/api';
+import { MODULES } from '../lib/modules';
 
 type Mode = 'map' | 'vision' | 'storm';
 
@@ -22,7 +23,7 @@ function Step({ n, icon, children }: { n: number; icon: React.ReactNode; childre
 function useFindings(open: boolean) {
   const [f, setF] = useState<{ t3: number; t3Label: string; t2: number; t2Label: string } | null>(null);
   useEffect(() => {
-    if (!open || f) return;
+    if (!open || f || !MODULES.vision) return;
     getJSON('/api/heldout/summary')
       .then((s) => {
         type M = { label: string; input: string; auroc?: number | null; pair_accuracy?: number | null };
@@ -53,18 +54,31 @@ export default function GuideModal({ open, onClose, onGo }: { open: boolean; onC
       <div className="w-full max-w-5xl max-h-[92vh] overflow-y-auto rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-6" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-xl font-extrabold text-white">Natural Hazards AI: two ways to look at hazard risk</h2>
-            <p className="text-sm text-slate-400 mt-1 max-w-3xl">
-              Everything on this site is real: live public data feeds, CAL FIRE damage inspections, and the stored answers of
-              AI models. Nothing is simulated. Pick a view to start; you can reopen this guide from the <b>Guide</b> button at the top.
-            </p>
+            {MODULES.vision ? (
+              <>
+                <h2 className="text-xl font-extrabold text-white">Natural Hazards AI: two ways to look at hazard risk</h2>
+                <p className="text-sm text-slate-400 mt-1 max-w-3xl">
+                  Everything on this site is real: live public data feeds, CAL FIRE damage inspections, and the stored answers of
+                  AI models. Nothing is simulated. Pick a view to start; you can reopen this guide from the <b>Guide</b> button at the top.
+                </p>
+              </>
+            ) : (
+              <>
+                <h2 className="text-xl font-extrabold text-white">Natural Hazards AI: wildfire, storm and flood map</h2>
+                <p className="text-sm text-slate-400 mt-1 max-w-3xl">
+                  Live public data on hazards across California. Nothing is simulated. You can reopen this guide from the{' '}
+                  <b>Guide</b> button at the top. A non-commercial research project; not an official warning service. In an
+                  emergency, call 911.
+                </p>
+              </>
+            )}
           </div>
           <button onClick={onClose} aria-label="Close guide" className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
+        <div className={`grid grid-cols-1 gap-4 mt-5 ${MODULES.vision ? 'md:grid-cols-2' : 'max-w-xl mx-auto'}`}>
           <section className="rounded-2xl border border-orange-500/40 bg-gradient-to-b from-orange-500/10 to-slate-900 p-5 flex flex-col">
             <div className="flex items-center gap-2">
               <div className="p-2 rounded-xl bg-orange-500/20 text-orange-400 border border-orange-500/30"><Map className="w-5 h-5" /></div>
@@ -82,7 +96,9 @@ export default function GuideModal({ open, onClose, onGo }: { open: boolean; onC
                 Turn <b>layers</b> on and off: fire hazard and active fires, storm and flood (rain, rivers, coast, road closures, burn-scar debris flows), wind. The <b>legend</b> on the map explains every colour.
               </Step>
               <Step n={3} icon={<MousePointerClick className="w-3.5 h-3.5" />}><b>Click any spot</b> on the map to see everything known about it.</Step>
-              <Step n={4} icon={<Bot className="w-3.5 h-3.5" />}>Ask the <b>AI copilot</b> (bottom right); it answers from the same live data.</Step>
+              {MODULES.copilot && (
+                <Step n={4} icon={<Bot className="w-3.5 h-3.5" />}>Ask the <b>AI copilot</b> (bottom right); it answers from the same live data.</Step>
+              )}
             </ol>
             <div className="flex-1" />
             <button id="guide-go-map" onClick={() => onGo('map')} className="mt-4 w-full py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-rose-600 text-white text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer">
@@ -93,6 +109,7 @@ export default function GuideModal({ open, onClose, onGo }: { open: boolean; onC
             </button>
           </section>
 
+          {MODULES.vision && (
           <section className="rounded-2xl border border-purple-500/40 bg-gradient-to-b from-purple-500/10 to-slate-900 p-5 flex flex-col">
             <div className="flex items-center gap-2">
               <div className="p-2 rounded-xl bg-purple-500/20 text-purple-300 border border-purple-500/30"><Eye className="w-5 h-5" /></div>
@@ -134,6 +151,7 @@ export default function GuideModal({ open, onClose, onGo }: { open: boolean; onC
               Open the VLM evaluation <ChevronRight className="w-4 h-4" />
             </button>
           </section>
+          )}
         </div>
       </div>
     </div>

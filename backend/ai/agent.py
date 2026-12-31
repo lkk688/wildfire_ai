@@ -6,6 +6,7 @@ Orchestrates persona system prompts, autonomous tool execution loops, and domain
 import json
 import logging
 from typing import Dict, Any, List, Optional
+from backend import deployment as deploy
 from backend.ai.openai_client import OpenAICompatibleClient
 from backend.ai.tools import WildfireToolRegistry
 from backend.services import GISDataService
@@ -104,7 +105,10 @@ If a tool fails or a source does not cover a place, say so instead of guessing.
 - Do not mention internal corporate partnership jargon like 'SBFire_SJSU-2026...'; focus squarely on the practical benefits of the web platform.
 - Always conclude with concrete, actionable recommendations for the user.
 """
-        return base_instructions + persona_prompt + formatting_rules
+        prompt = base_instructions + persona_prompt + formatting_rules
+        if not deploy.enabled("partner"):
+            prompt = _without_partner(prompt)
+        return prompt
 
     def chat(
         self,
@@ -194,6 +198,13 @@ If a tool fails or a source does not cover a place, say so instead of guessing.
 
     def get_suggested_prompts(self, persona: str = "resident") -> List[str]:
         """Return high-value pre-built prompt pills for instant query."""
+        prompts = self._suggested_prompts(persona)
+        if not deploy.enabled("partner"):
+            prompts = [p for p in prompts if "Bellwether" not in p]
+        return prompts
+
+    @staticmethod
+    def _suggested_prompts(persona: str) -> List[str]:
         if persona == "firefighter":
             return [
                 "What are the current wind, humidity and fuel moisture in this region?",
@@ -212,3 +223,11 @@ If a tool fails or a source does not cover a place, say so instead of guessing.
                 "How does Bellwether's forecast differ from the CAL FIRE hazard map?",
                 "What home hardening retrofits give the highest protection against embers?"
             ]
+
+
+def _without_partner(prompt: str) -> str:
+    """System prompt for a deployment without the partner (Bellwether) data: drop the lines that offer it."""
+    prompt = prompt.replace(" Older and coarser than Bellwether, but public and available everywhere.", "")
+    lines = [ln for ln in prompt.split("\n") if "Bellwether" not in ln]
+    lines.append("Bellwether partner data is not part of this site; do not offer it.")
+    return "\n".join(lines)
