@@ -166,7 +166,7 @@ export default function Sidebar({
             ['tides', 'Coastal flooding (tides)', 'NOAA tide stations: surge and next 48 h high tides vs flood levels', <Anchor key="t" className="w-4 h-4" />, 'bg-cyan-500/10 text-cyan-300 border-cyan-500/20'],
             ['debris', 'Burn-scar debris flows', 'USGS hazard for recent burn areas, with past-hour rain vs thresholds', <MountainSnow key="d" className="w-4 h-4" />, 'bg-fuchsia-500/10 text-fuchsia-300 border-fuchsia-500/20'],
             ['rain', 'Observed rainfall', 'NOAA MRMS radar + gauges, 1 km, about 1 h behind', <CloudRain key="c" className="w-4 h-4" />, 'bg-blue-500/10 text-blue-300 border-blue-500/20'],
-            ['femaZones', 'FEMA flood zones', '100- and 500-year floodplains (zoom in to street level)', <Droplets key="f" className="w-4 h-4" />, 'bg-sky-500/10 text-sky-300 border-sky-500/20'],
+            ['femaZones', 'FEMA flood zones', '100- and 500-year floodplains (zoom 9 and closer)', <Droplets key="f" className="w-4 h-4" />, 'bg-sky-500/10 text-sky-300 border-sky-500/20'],
           ] as const).map(([id, title, sub, icon, tone]) => (
             <label key={id} className="block p-2.5 rounded-xl bg-slate-900/50 border border-slate-800 cursor-pointer hover:border-slate-700">
               <div className="flex items-center justify-between">

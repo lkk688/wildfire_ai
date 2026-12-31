@@ -178,7 +178,7 @@ export const LAYER_LEGENDS: Record<string, LegendItem> = {
   femaZones: {
     id: 'femaZones',
     title: 'FEMA flood zones',
-    note: 'Effective flood maps, zoom 12+; not live',
+    note: 'Effective flood maps, zoom 9+; not live',
     swatches: [
       { label: '1% annual chance (100-year)', color: '#00e6ff' },
       { label: 'Regulatory floodway', color: '#ff0000' },

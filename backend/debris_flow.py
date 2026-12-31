@@ -91,7 +91,9 @@ def _select() -> List[dict]:
             m = _T_NEW.match(it["title"]) or _T_OLD.match(it["title"])
             bb = (it.get("spatial") or {}).get("boundingBox")
             files = {f["name"]: f for f in it.get("files", [])}
-            vec = files.get("GeoJSON.zip") or files.get("Shapefiles.zip") or files.get("Shapefile.zip")
+            # some items link GeoJSON.zip to the ScienceBase manager (a sign-in page): prefer public file links
+            cands = [files[n] for n in ("GeoJSON.zip", "Shapefiles.zip", "Shapefile.zip") if n in files]
+            vec = next((f for f in cands if "/catalog/file/get/" in f["url"]), cands[0] if cands else None)
             if not m or not vec or not _in_california(bb):
                 continue
             ver = float(m.group(3)) if coll == "pwfdf" else 0.0

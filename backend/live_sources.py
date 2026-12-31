@@ -479,14 +479,46 @@ def slope_overlay(bbox: Bbox, size: int = 700) -> dict:
             "classes": {"15-30%": "#FACC15", "30-50%": "#F97316", ">=50%": "#DC2626"}}
 
 
-def slope_at(lat: float, lon: float) -> Optional[float]:
+def _slope_share(slope_pct: np.ndarray) -> dict:
+    valid = ~np.isnan(slope_pct)
+    return {k: round(float(np.mean(m[valid])) * 100, 1) for k, m in
+            {"lt15": slope_pct < 15, "15_30": (slope_pct >= 15) & (slope_pct < 30),
+             "30_50": (slope_pct >= 30) & (slope_pct < 50), "ge50": slope_pct >= 50}.items()}
+
+
+def _slope_share_cache(lat: float, lon: float, r_m: float = 200.0) -> Optional[dict]:
+    """Slope classes within r_m from the California data cache (LANDFIRE slope, 30 m, from USGS 3DEP): milliseconds,
+    where the live 3DEP request takes 20-60 s. None outside California or where tiles are not cached."""
+    from pyproj import Transformer
+    from backend.geodata import store
+    from backend.geodata.catalog import layer
+    spec = layer("slope")
+    x, y = Transformer.from_crs(4326, 3310, always_xy=True).transform(lon, lat)
+    a, tr, _ = store.read("slope", (x - r_m, y - r_m, x + r_m, y + r_m), fetch=False)
+    v = a[0].astype("float64")
+    yy, xx = np.mgrid[0:v.shape[0], 0:v.shape[1]]
+    px, py = tr.c + (xx + 0.5) * tr.a, tr.f + (yy + 0.5) * tr.e
+    m = ((px - x) ** 2 + (py - y) ** 2 <= r_m ** 2) & (v != spec["nodata"])
+    if m.sum() < 10:
+        return None
+    deg = v[m] * (spec.get("scale") or 1.0)
+    return _slope_share(np.tan(np.radians(deg)) * 100)
+
+
+def slope_at(lat: float, lon: float) -> Optional[dict]:
+    """Share of slope classes within ~200 m: the local California cache first, the live 3DEP DEM otherwise."""
+    try:
+        s = _slope_share_cache(lat, lon)
+        if s is not None:
+            return {**s, "source": "LANDFIRE slope (30 m, from USGS 3DEP), California data cache"}
+    except Exception:  # noqa: BLE001
+        pass
     d = 0.002
     try:
         ov = slope_overlay((lon - d, lat - d, lon + d, lat + d), size=64)
     except Exception:  # noqa: BLE001
         return None
-    s = ov["area_share_pct"]
-    return s  # share of slope classes within ~200 m
+    return {**ov["area_share_pct"], "source": "USGS 3DEP DEM (live)"}
 
 
 # ----------------------------------------------------------------------------- Sentinel-2 NDVI

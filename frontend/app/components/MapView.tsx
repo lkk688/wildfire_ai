@@ -24,7 +24,7 @@ export type LayerToggles = {
   roads: boolean; // CHP storm-related road incidents
   caltrans: boolean; // Caltrans storm closures and chain controls
   tides: boolean; // NOAA CO-OPS tide stations: surge and coming high tides vs flood levels
-  femaZones: boolean; // FEMA NFHL flood zones (zoom 12+)
+  femaZones: boolean; // FEMA NFHL flood zones (zoom 9+)
   debris: boolean; // USGS post-fire debris-flow hazard basins + past-hour rain
 };
 
@@ -462,9 +462,7 @@ export default function MapView({
         return on <= t + 3599999 && t < end;
       })
       .sort((x: any, y: any) => rank(x.properties) - rank(y.properties)); // warnings drawn on top
-    setLayer(
-      'alerts',
-      L.geoJSON({ type: 'FeatureCollection', features: live } as any, {
+    const group = L.geoJSON({ type: 'FeatureCollection', features: live } as any, {
         style: (f) => ({ color: f?.properties?.color, weight: 2, fillColor: f?.properties?.color, fillOpacity: 0.12 }),
         onEachFeature: (f, l) =>
           l.bindTooltip(
@@ -473,23 +471,48 @@ export default function MapView({
               `<span style="opacity:.8">${esc(clip(f.properties.area || '', 160))}</span><br/><span style="opacity:.7">${esc(f.properties.sender)} · National Weather Service</span></div>`,
             { sticky: true },
           ),
-      }),
-    );
-    const events = new Map<string, string>();
-    for (const f of live) events.set(f.properties.event, f.properties.color);
+    });
+    setLayer('alerts', group);
+    alertGroupRef.current = group;
     const n = new Set(live.map((f: any) => f.properties.headline)).size;
     const at = wxHour == null ? 'now' : `at ${new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric' })}`;
-    status('alerts', {
+    alertStatusRef.current = {
       state: fc.stale ? 'info' : 'ok',
       detail:
         (fc.stale ? `api.weather.gov is not answering; alerts as of ${new Date(fc.fetched_utc).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. ` : '') +
         `${n} of ${fc.alert_count} active or upcoming California alerts in effect ${at}. Past alerts that have expired are not in the NWS feed.`,
-      swatches: [...events].map(([label, color]) => ({ label, color })),
+    };
+    alertLegend();
+  };
+  // The legend lists only the alert types drawn in the current view (warnings first), not every type in the state
+  const alertGroupRef = useRef<L.GeoJSON | null>(null);
+  const alertStatusRef = useRef<LayerState | null>(null);
+  const alertLegend = () => {
+    const g = alertGroupRef.current, st = alertStatusRef.current;
+    if (!map || !g || !st) return;
+    const view = map.getBounds();
+    const events = new Map<string, { color: string; rank: number }>();
+    g.eachLayer((l: any) => {
+      const p = l.feature?.properties;
+      if (!p || events.has(p.event) || !l.getBounds?.().intersects(view)) return;
+      const rank = /Warning/.test(p.event) ? 0 : /Watch/.test(p.event) ? 1 : /Advisory/.test(p.event) ? 2 : 3;
+      events.set(p.event, { color: p.color, rank });
     });
+    const sw = [...events].sort((a, b) => a[1].rank - b[1].rank).map(([label, v]) => ({ label, color: v.color }));
+    status('alerts', { ...st, swatches: sw.length ? sw : [{ label: 'None in this view', color: '#475569' }] });
   };
   useEffect(() => {
     if (!map) return;
+    const h = () => alertLegend();
+    map.on('moveend', h);
+    return () => {
+      map.off('moveend', h);
+    };
+  }, [map]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!map) return;
     setLayer('alerts', null);
+    alertGroupRef.current = null; // stops the view-dependent legend from reviving a switched-off layer
     if (!layers.alerts) return status('alerts', { state: 'off' });
     status('alerts', { state: 'loading' });
     let cancel = () => {};
@@ -802,7 +825,7 @@ export default function MapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, layers.tides]);
 
-  // ---------------------------------------------------------------- Storm: FEMA flood zones (NFHL), zoom 12+
+  // ---------------------------------------------------------------- Storm: FEMA flood zones (NFHL), zoom 9+
   useEffect(() => {
     if (!map) return;
     setLayer('femaZones', null);
@@ -810,7 +833,7 @@ export default function MapView({
     setLayer(
       'femaZones',
       L.tileLayer(`${API_BASE}/api/storm/fema/{z}/{x}/{y}.png`, {
-        minZoom: 12,
+        minZoom: 9,
         maxZoom: 19,
         maxNativeZoom: 17,
         opacity: 0.8,
@@ -819,8 +842,8 @@ export default function MapView({
       }),
     );
     const report = () =>
-      status('femaZones', map.getZoom() < 12
-        ? { state: 'info', detail: 'Zoom in to street level (zoom 12+) to see FEMA flood zones. Clicking the map gives the zone at any zoom.' }
+      status('femaZones', map.getZoom() < 9
+        ? { state: 'info', detail: 'Zoom in (zoom 9+, about one county) to see FEMA flood zones. Clicking the map gives the zone at any zoom.' }
         : { state: 'ok', detail: 'FEMA effective flood maps: where a 1%-a-year (100-year) or 0.2%-a-year (500-year) flood is expected to reach. Not live: it does not show where water is now.' });
     report();
     map.on('zoomend', report);

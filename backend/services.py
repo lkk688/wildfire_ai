@@ -187,18 +187,16 @@ class GISDataService:
         return w
 
     # ------------------------------------------------------------------ point query (map click)
-    def query_point(self, lat: float, lng: float, radius_feet: float = 130.0) -> Dict:
+    def query_point(self, lat: float, lng: float, radius_feet: float = 130.0, part_timeout: float = 15.0) -> Dict:
         """Everything the real sources say about a clicked location. Each part fails independently."""
         radius_m = radius_feet * 0.3048
         res: Dict = {"center": {"lat": lat, "lng": lng}, "radius_feet": radius_feet, "radius_meters": round(radius_m, 1),
                      "errors": {}}
 
+        parts = {}
+
         def part(name, fn):
-            try:
-                res[name] = fn()
-            except Exception as e:  # noqa: BLE001
-                res[name] = None
-                res["errors"][name] = f"{type(e).__name__}: {str(e)[:160]}"
+            parts[name] = fn
 
         part("live_weather", lambda: self.get_weather(lat, lng))
         part("bellwether", lambda: self.bellwether_at(lat, lng))
@@ -219,6 +217,23 @@ class GISDataService:
                     best = {**f["properties"], "distance_km": round(d, 1)}
             return best
         part("nearest_fuel_station", nearest_station)
+
+        # the sources are independent: ask them all at once, and give up on any that has not answered in time
+        from concurrent.futures import ThreadPoolExecutor, wait
+        ex = ThreadPoolExecutor(max_workers=len(parts))
+        futs = {name: ex.submit(fn) for name, fn in parts.items()}
+        wait(futs.values(), timeout=part_timeout)
+        for name, f in futs.items():
+            if not f.done():
+                res[name] = None
+                res["errors"][name] = f"TimeoutError: no answer within {part_timeout:.0f} s"
+                continue
+            try:
+                res[name] = f.result()
+            except Exception as e:  # noqa: BLE001
+                res[name] = None
+                res["errors"][name] = f"{type(e).__name__}: {str(e)[:160]}"
+        ex.shutdown(wait=False)
 
         w = res.get("live_weather") or {}
         if w.get("wind_speed_mph") is not None:

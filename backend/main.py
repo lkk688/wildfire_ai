@@ -293,15 +293,22 @@ def get_geocode(q: str = Query(..., min_length=2, max_length=200)):
     """Address or place search in California (Esri World Geocoder, results not stored)."""
     def run():
         d = live._get("https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates",
-                      {"SingleLine": q, "f": "json", "maxLocations": 5, "outFields": "Match_addr,Addr_type",
+                      {"SingleLine": q, "f": "json", "maxLocations": 8, "outFields": "Match_addr,Addr_type,Subregion",
                        "countryCode": "USA", "searchExtent": "-124.6,32.4,-114.0,42.1"}, timeout=20).json()
         out = []
         for c in d.get("candidates", []):
             x, y = c["location"]["x"], c["location"]["y"]
-            if -124.6 <= x <= -114.0 and 32.4 <= y <= 42.1 and c.get("score", 0) >= 80:
-                out.append({"label": c["address"], "lat": round(y, 6), "lng": round(x, 6),
-                            "type": (c.get("attributes") or {}).get("Addr_type")})
-        return out
+            if not (-124.6 <= x <= -114.0 and 32.4 <= y <= 42.1 and c.get("score", 0) >= 80):
+                continue
+            # the same place often comes back several times a few hundred metres apart: keep the best-scored one
+            if any(abs(o["lat"] - y) < 0.03 and abs(o["lng"] - x) < 0.04 for o in out):
+                continue
+            a = c.get("attributes") or {}
+            label, county = c["address"], a.get("Subregion") or ""
+            if county and county not in label:
+                label = f"{label} ({county})"
+            out.append({"label": label, "lat": round(y, 6), "lng": round(x, 6), "type": a.get("Addr_type")})
+        return out[:5]
     return {"success": True, "results": _live(run), "source": "Esri World Geocoder"}
 
 
@@ -321,7 +328,7 @@ def get_storm_caltrans():
 
 @app.get("/api/storm/fema/{z}/{x}/{y}.png")
 def get_storm_fema_tile(z: int, x: int, y: int):
-    """FEMA flood hazard zones (NFHL) as a map tile, zoom 12-17; cached on this server."""
+    """FEMA flood hazard zones (NFHL) as a map tile, zoom 9-17; cached on this server."""
     from backend import storm
     if not (storm.FEMA_MIN_Z <= z <= storm.FEMA_MAX_Z and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
         raise HTTPException(status_code=400, detail=f"zoom must be {storm.FEMA_MIN_Z}-{storm.FEMA_MAX_Z}")

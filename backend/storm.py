@@ -11,7 +11,7 @@ flood stage, and where roads are flooded, closed or blocked. All sources are pub
   - Coastal water levels: NOAA CO-OPS tide stations, observed level, storm surge and the coming high tides against the
     local coastal flood thresholds.
   - Caltrans: storm-related lane and road closures in effect, and chain controls (cwwp2.dot.ca.gov).
-  - FEMA flood zones (NFHL): map tiles from zoom 12 and the zone at a point.
+  - FEMA flood zones (NFHL): map tiles from zoom 9 and the zone at a point.
   - Post-fire debris-flow hazard (USGS) is in backend/debris_flow.py.
 """
 from __future__ import annotations
@@ -609,7 +609,7 @@ def caltrans() -> dict:
 
 # ----------------------------------------------------------------------------- FEMA flood zones (NFHL)
 FEMA = "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer"
-FEMA_MIN_Z, FEMA_MAX_Z = 12, 17
+FEMA_MIN_Z, FEMA_MAX_Z = 9, 17
 _FEMA_CACHE = Path(__file__).resolve().parent / "cache" / "fema_nfhl"
 _fema_sem = threading.Semaphore(6)
 FEMA_ZONES = [  # legend, in FEMA's own colours
@@ -621,15 +621,15 @@ FEMA_ZONES = [  # legend, in FEMA's own colours
 def fema_tile(z: int, x: int, y: int) -> Optional[bytes]:
     """FEMA flood hazard zones as a 256 px Web Mercator tile, cached on disk for 30 days.
 
-    FEMA only draws the zones at large scales (1:36,000 and closer); a lower request dpi makes zoom 12-13 tiles
-    count as that scale, so the zones show from zoom 12."""
+    FEMA only draws the zones at large scales (1:36,000 and closer); a lower request dpi makes smaller-scale tiles
+    count as that scale, so the zones show from zoom 9 (dpi 2 there; a first request takes a few seconds)."""
     if not FEMA_MIN_Z <= z <= FEMA_MAX_Z:
         return None
     p = _FEMA_CACHE / str(z) / str(x) / f"{y}.png"
     e = p.with_suffix(".empty")
     for f in (p, e):
         if f.exists() and time.time() - f.stat().st_mtime < 30 * 86400:
-            return p.read_bytes() if f is p else None
+            return _fema_contrast(p.read_bytes(), z) if f is p else None
     o = 20037508.342789244
     s = 2 * o / 2 ** z
     bbox = f"{-o + x * s},{o - (y + 1) * s},{-o + (x + 1) * s},{o - y * s}"
@@ -648,7 +648,20 @@ def fema_tile(z: int, x: int, y: int) -> Optional[bytes]:
         e.touch()
         return None
     p.write_bytes(r.content)
-    return r.content
+    return _fema_contrast(r.content, z)
+
+
+def _fema_contrast(png: bytes, z: int) -> bytes:
+    """FEMA draws the zones at about 30% opacity; at county scale (zoom 11 and out) they vanish over the rain layer,
+    so make them more opaque there."""
+    if z >= 12:
+        return png
+    from PIL import Image
+    a = np.asarray(Image.open(io.BytesIO(png)).convert("RGBA")).copy()
+    a[..., 3] = np.minimum(255, a[..., 3].astype(np.uint16) * 5 // 2).astype(np.uint8)
+    buf = io.BytesIO()
+    Image.fromarray(a).save(buf, format="PNG", optimize=True)
+    return buf.getvalue()
 
 
 def _fema_label(zone: str, sub: str) -> str:

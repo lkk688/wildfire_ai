@@ -218,7 +218,7 @@ loaded, so returning to a region is instant.
 |---|---|---|---|
 | Fuel moisture | Moisture of small dead fuels at weather stations; 6% or less is very dry. | California Data Exchange Center (CDEC), RAWS stations | Stations · hourly |
 | Vegetation greenness (NDVI) | How green the vegetation is, from one recent cloud-free scene (date shown). | Copernicus Sentinel-2, via Esri | 10 m · about every 5 days |
-| Terrain slope | Steepness, classed at 15 / 30 / 50%; fire runs faster uphill. | USGS 3D Elevation Program; slope computed by the app | 10–30 m · static |
+| Terrain slope | Steepness, classed at 15 / 30 / 50%; fire runs faster uphill. | USGS 3D Elevation Program; slope computed by the app (the location summary reads LANDFIRE slope from the California data cache, which is faster) | 10–30 m · static |
 | Land cover (location summary) | Trees, shrubs, grass, buildings and so on around a point. | ESA WorldCover 2021 | 10 m · 2021 |
 | Building footprints | Outline and area of each building (zoom in to see them). | Microsoft US Building Footprints (local copy for the Bay Area) | Polygons · mostly 2018–20 |
 
@@ -249,7 +249,7 @@ nothing shows. In an emergency, call 911.
 | Road incidents | Roadway flooding, closures, mud and rock slides, trees or wires down (dispatch notes are never shown). | California Highway Patrol live incidents | Points · 2 min |
 | Caltrans closures and chain controls | Storm-related lane and full closures in effect, chain controls R-1 to R-3. | Caltrans CWWP2 feeds | Points · 5 min |
 | Burn-scar debris flows | Debris-flow hazard of each small basin in recent burn areas, with the past hour's rain compared with the basin's rainfall threshold. | USGS emergency post-fire debris-flow assessments (2024 on), cached on our server | Basins · per assessment; rain hourly |
-| FEMA flood zones | 1%-a-year (100-year) and 0.2%-a-year (500-year) floodplains and floodways; where big floods are expected, not where water is now. | FEMA National Flood Hazard Layer | Shown from zoom 12 · static |
+| FEMA flood zones | 1%-a-year (100-year) and 0.2%-a-year (500-year) floodplains and floodways; where big floods are expected, not where water is now. | FEMA National Flood Hazard Layer | Shown from zoom 9 · static |
 
 **California data cache: what shapes fire behaviour everywhere in the state?** A second set of layers is kept on our
 own server for all of California, so the map and the AI copilot can read it in milliseconds. They are listed in the

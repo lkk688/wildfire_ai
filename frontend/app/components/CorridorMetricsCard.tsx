@@ -133,7 +133,7 @@ export default function CorridorMetricsCard({ data, onClose, storm = false, show
                 </>
               ) : 'Unavailable'}
             </Row>
-            <Row icon={<Mountain className="w-3.5 h-3.5 text-indigo-400" />} title="Slope within ~200 m" source="USGS 3DEP DEM">
+            <Row icon={<Mountain className="w-3.5 h-3.5 text-indigo-400" />} title="Slope within ~200 m" source={slope?.source || 'USGS 3DEP DEM'}>
               {slope ? (
                 <>
                   ≥30%: <b>{((slope['30_50'] || 0) + (slope.ge50 || 0)).toFixed(0)}%</b> of area

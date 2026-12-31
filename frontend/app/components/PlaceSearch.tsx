@@ -35,10 +35,9 @@ export default function PlaceSearch({ onPick }: { onPick: (h: Hit) => void }) {
       .then((d) => {
         if (id !== seq.current) return;
         const r: Hit[] = d.results || [];
-        if (r.length === 1) {
-          setHits(null);
-          onPick(r[0]);
-        } else setHits(r);
+        // go to the best match at once; other places with the same name stay listed to switch to
+        if (r.length > 0) onPick(r[0]);
+        setHits(r.length === 1 ? null : r);
       })
       .catch((e) => id === seq.current && setErr(String(e.message || e)))
       .finally(() => id === seq.current && setBusy(false));
@@ -68,6 +67,12 @@ export default function PlaceSearch({ onPick }: { onPick: (h: Hit) => void }) {
         <div className="mt-1 rounded-xl bg-slate-950/95 border border-slate-700/80 shadow-2xl overflow-hidden text-sm">
           {err && <div className="px-3 py-2 text-rose-300">Search failed: {err}</div>}
           {hits && hits.length === 0 && <div className="px-3 py-2 text-slate-400">No match in California. Try a street address or a town name.</div>}
+          {hits && hits.length > 1 && (
+            <div className="flex items-center justify-between px-3 pt-1.5 pb-1 text-[10px] uppercase tracking-wider text-slate-500">
+              <span>Showing the first match · other places</span>
+              <button type="button" aria-label="Hide other matches" onClick={() => setHits(null)} className="p-0.5 hover:text-slate-200 cursor-pointer"><X className="w-3 h-3" /></button>
+            </div>
+          )}
           {hits?.map((h, i) => (
             <button
               key={i}
@@ -76,8 +81,9 @@ export default function PlaceSearch({ onPick }: { onPick: (h: Hit) => void }) {
                 setQ(h.label);
                 onPick(h);
               }}
-              className="w-full text-left px-3 py-2 text-slate-200 hover:bg-slate-800/80 cursor-pointer border-t border-slate-800 first:border-t-0"
+              className={`w-full text-left px-3 py-2 hover:bg-slate-800/80 cursor-pointer border-t border-slate-800 ${i === 0 ? 'text-sky-300' : 'text-slate-200'}`}
             >
+              {i === 0 && <span className="mr-1.5 text-[10px] text-sky-400">●</span>}
               {h.label}
               {h.type && <span className="ml-1.5 text-[10px] text-slate-500">{h.type}</span>}
             </button>
