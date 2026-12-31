@@ -3,9 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import {
   Flame, Layers, Eye, ShieldAlert, Sparkles, MapPin, Shield, Wind, BookOpen, Home, Mountain, Droplet, Radio, Scale,
-  AlertTriangle, CheckCircle2, Loader2, Info, Thermometer, CloudSun,
+  AlertTriangle, CheckCircle2, Loader2, Info, Thermometer, CloudSun, CloudRain, Waves, TrafficCone,
+  Construction, Anchor, Droplets, MountainSnow,
 } from 'lucide-react';
-import type { LayerToggles } from './MapView';
+import type { LayerToggles, RainHours } from './MapView';
 import { bellwetherCategories } from '../lib/legend';
 import { LayerState, REGIONS, getJSON } from '../lib/api';
 import { WX_ORDER, WX_VARS, WxVar } from '../lib/weatherVars';
@@ -32,6 +33,8 @@ interface SidebarProps {
   geoOpacity: number;
   setGeoOpacity: (v: number) => void;
   mapZoom: number;
+  rainHours: RainHours;
+  setRainHours: (h: RainHours) => void;
 }
 
 const LAYERS: Array<{ id: keyof LayerToggles; title: string; source: string; icon: React.ReactNode; tone: string }> = [
@@ -136,7 +139,7 @@ function Conditions({ region, layers, setLayers }: { region: string; layers: Lay
 export default function Sidebar({
   activeLayer, setActiveLayer, selectedRegion, setSelectedRegion, layers, setLayers, layerStatus, opacity, setOpacity,
   layerStats, onOpenDataCatalog, onOpenModelEvaluation, onSwitchToVision, wxField, setWxField,
-  geoLayers, setGeoLayers, geoOpacity, setGeoOpacity, mapZoom,
+  geoLayers, setGeoLayers, geoOpacity, setGeoOpacity, mapZoom, rainHours, setRainHours,
 }: SidebarProps) {
   // Bellwether categories for the model shown on the map (same cut-offs as the overlay)
   const bwWhich: '1yr' | '5yr' = activeLayer === '5yr' ? '5yr' : '1yr';
@@ -189,6 +192,59 @@ export default function Sidebar({
 
       <div className="p-5 space-y-4 flex-1">
         <Conditions region={selectedRegion} layers={layers} setLayers={setLayers} />
+
+        <div id="storm-panel" className="space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+            <CloudRain className="w-4 h-4 text-blue-400" /> Storm &amp; flood: live
+          </div>
+          <p className="text-[11px] text-slate-400 -mt-1 leading-snug">
+            Where it has rained, which rivers and coasts are near or above flood stage, where roads are flooded, closed or under
+            chain control, and which burn scars can send debris flows. Click the map for a summary of hazards around that point.
+            In an emergency, call 911 and follow local alerts.
+          </p>
+          {([
+            ['gauges', 'Rivers & tide gauges', 'NWS flood stage now and forecast (about 360 gauges)', <Waves key="g" className="w-4 h-4" />, 'bg-amber-500/10 text-amber-300 border-amber-500/20'],
+            ['roads', 'Road incidents', 'CHP live: flooding, closures, slides, trees or wires down', <TrafficCone key="r" className="w-4 h-4" />, 'bg-rose-500/10 text-rose-300 border-rose-500/20'],
+            ['caltrans', 'Caltrans closures & chains', 'Storm-related closures in effect and chain controls (R-1/R-2/R-3)', <Construction key="ct" className="w-4 h-4" />, 'bg-orange-500/10 text-orange-300 border-orange-500/20'],
+            ['tides', 'Coastal flooding (tides)', 'NOAA tide stations: surge and next 48 h high tides vs flood levels', <Anchor key="t" className="w-4 h-4" />, 'bg-cyan-500/10 text-cyan-300 border-cyan-500/20'],
+            ['debris', 'Burn-scar debris flows', 'USGS hazard for recent burn areas, with past-hour rain vs thresholds', <MountainSnow key="d" className="w-4 h-4" />, 'bg-fuchsia-500/10 text-fuchsia-300 border-fuchsia-500/20'],
+            ['rain', 'Observed rainfall', 'NOAA MRMS radar + gauges, 1 km, about 1 h behind', <CloudRain key="c" className="w-4 h-4" />, 'bg-blue-500/10 text-blue-300 border-blue-500/20'],
+            ['femaZones', 'FEMA flood zones', '100- and 500-year floodplains (zoom in to street level)', <Droplets key="f" className="w-4 h-4" />, 'bg-sky-500/10 text-sky-300 border-sky-500/20'],
+          ] as const).map(([id, title, sub, icon, tone]) => (
+            <label key={id} className="block p-2.5 rounded-xl bg-slate-900/50 border border-slate-800 cursor-pointer hover:border-slate-700">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className={`p-1.5 rounded-lg border ${tone}`}>{icon}</div>
+                  <div>
+                    <div className="text-xs font-semibold text-slate-200">{title}</div>
+                    <div className="text-[10px] text-slate-400">{sub}</div>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={layers[id]}
+                  onChange={(e) => setLayers((prev) => ({ ...prev, [id]: e.target.checked }))}
+                  className="w-4 h-4 accent-sky-500 cursor-pointer"
+                />
+              </div>
+              {id === 'rain' && layers.rain && (
+                <div className="mt-2 flex items-center gap-1.5" onClick={(e) => e.preventDefault()}>
+                  <span className="text-[10px] text-slate-500">Past</span>
+                  {([1, 6, 24, 72] as const).map((h) => (
+                    <button
+                      key={h}
+                      onClick={() => setRainHours(h)}
+                      className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer ${rainHours === h ? 'bg-blue-500/20 border-blue-500/60 text-blue-200' : 'bg-slate-900/50 border-slate-800 text-slate-400 hover:text-slate-200'}`}
+                    >
+                      {h} h
+                    </button>
+                  ))}
+                </div>
+              )}
+              <StatusLine s={layerStatus[id]} />
+            </label>
+          ))}
+        </div>
 
         <div id="weather-panel" className="space-y-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 uppercase tracking-wider">

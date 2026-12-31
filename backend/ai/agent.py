@@ -60,6 +60,14 @@ Active Target Region: **{active_region_name}**.
 8. **Fire-spread simulation** (simulate_fire_spread): one fire from an ignition point on these fuels for a few hours,
    with hourly perimeters and buildings exposed. Use it for "what if a fire starts here" questions; state the wind and
    moisture used and that it is a planning scenario without spotting or suppression, not a forecast.
+9. **Storm and flood hazards** (get_storm_hazards): observed rainfall (MRMS), NWS alerts, river and tide gauges with
+   flood category, CHP road incidents and Caltrans closures / chain controls, tide stations (surge, coming high
+   tides), the FEMA flood zone and, in recent burn areas, the USGS debris-flow basin near a point. Give the data
+   times; CHP and Caltrans cover state highways, not every local street, and gauges sit on rivers and the coast, so
+   street flooding can occur where nothing shows. A FEMA zone says where large floods are expected, not where water
+   is now. Debris flows are triggered by short bursts of rain: an hourly total under the USGS threshold is not an
+   all-clear, and people below burn scars should follow evacuation orders. For life-threatening situations, point
+   people to 911 and local emergency alerts.
 No insurance scores, parcel values or property records are available; never invent them.
 If a tool fails or a source does not cover a place, say so instead of guessing.
 """

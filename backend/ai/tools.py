@@ -68,6 +68,16 @@ class WildfireToolRegistry:
                  "wind_from_deg": {"type": "number", "description": "Direction the wind blows from, degrees"},
                  "rh_min": {"type": "number", "description": "Minimum relative humidity, %"},
                  "fm100": {"type": "number", "description": "100-h dead fuel moisture, %"}}, ["lat", "lng"]),
+            _fn("get_storm_hazards", "Live storm and flood hazards at and around a point in California: observed rainfall "
+                "over the past 1/6/24/72 h (NOAA MRMS radar + gauges), NWS alerts in effect (flood, wind, ...), river and "
+                "tide gauges near or above flood stage (observed and forecast NWS flood category), CHP road incidents "
+                "nearby (flooding, closures, mud/rock slides, trees or wires down), Caltrans storm closures and chain "
+                "controls, nearby NOAA tide stations (surge and next high tides vs coastal flood thresholds), the FEMA "
+                "flood zone at the point, and the USGS post-fire debris-flow basin (hazard class and rainfall "
+                "thresholds, past-hour rain vs the 60-minute threshold) if the point is in a recent burn area. Use for "
+                "'is it flooding / dangerous near X' questions; say the data times.",
+                {**LATLON, "radius_km": {"type": "number", "description": "Search radius for road incidents, default 10"}},
+                ["lat", "lng"]),
             _fn("get_home_hardening_guidelines", "Reference list of California home-hardening and defensible-space measures "
                 "(CDI 'Safer from Wildfires', CAL FIRE Zones 0-2).", {}),
         ]
@@ -132,6 +142,10 @@ class WildfireToolRegistry:
                 if r.get("success"):  # perimeters are for the map; the model gets their areas
                     r["isochrones"] = [f["properties"] for f in r["isochrones"]["features"]]
                 return r
+            if name == "get_storm_hazards":
+                from backend.storm import point_summary
+                return {"success": True, "storm": point_summary(float(arguments["lat"]), float(arguments["lng"]),
+                                                                 float(arguments.get("radius_km") or 10.0))}
             if name == "get_home_hardening_guidelines":
                 return {"success": True, "regulations": {
                     "cdi_framework": "California Department of Insurance 'Safer from Wildfires' (10 CCR 2644.9): admitted "

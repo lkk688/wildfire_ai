@@ -16,7 +16,7 @@ import TimeSlider from './components/TimeSlider';
 import { WeatherStore } from './lib/weatherStore';
 import type { WxVar } from './lib/weatherVars';
 import { REGIONS } from './lib/api';
-import type { LayerToggles } from './components/MapView';
+import type { LayerToggles, RainHours } from './components/MapView';
 import type { LayerState } from './lib/api';
 
 const MapView = dynamic(() => import('./components/MapView'), {
@@ -47,7 +47,16 @@ export default function Home() {
     wrc: false,
     wind: true,
     alerts: true,
+    rain: false,
+    gauges: true,
+    roads: true,
+    caltrans: true,
+    tides: true,
+    femaZones: false,
+    debris: false,
   });
+  // Observed-rainfall period for the storm layer (?rain=24)
+  const [rainHours, setRainHours] = useState<RainHours>(24);
   const [layerStatus, setLayerStatus] = useState<Record<string, LayerState>>({});
   // Hourly weather: one tile store for the map layers and the time slider; hour null = now
   const [wxStore] = useState(() => new WeatherStore());
@@ -89,6 +98,8 @@ export default function Home() {
       const on = new Set(ls.split(',').filter(Boolean));
       setLayers((prev) => Object.fromEntries(Object.keys(prev).map((k) => [k, on.has(k)])) as LayerToggles);
     }
+    const rh = Number(params.get('rain'));
+    if ([1, 6, 24, 72].includes(rh)) setRainHours(rh as RainHours);
     const geo = params.get('geo');
     if (geo) setGeoLayers(geo.split(',').filter(Boolean));
     const lat = parseFloat(params.get('lat') || ''), lng = parseFloat(params.get('lng') || ''), z = parseInt(params.get('z') || '', 10);
@@ -179,6 +190,8 @@ export default function Home() {
             geoOpacity={geoOpacity}
             setGeoOpacity={setGeoOpacity}
             mapZoom={mapZoom}
+            rainHours={rainHours}
+            setRainHours={setRainHours}
           />
 
           {/* Main Interactive Map View */}
@@ -201,6 +214,7 @@ export default function Home() {
               geoLayers={geoLayers}
               geoOpacity={geoOpacity}
               onZoomChange={setMapZoom}
+              rainHours={rainHours}
             />}
 
             {(layers.wind || layers.alerts || wxField !== 'none') && (

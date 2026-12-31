@@ -205,6 +205,21 @@ The server downloads only the weather fields it needs from each NOAA model file 
 instead of 100–170 MB) and stores them on a 3 km grid over California
 ([`backend/noaa_grid.py`](backend/noaa_grid.py)). It checks for new model runs every 10 minutes.
 
+**Storm and flood: where is it dangerous right now?** The *Storm & flood: live* panel gathers rain, river, coastal
+and road hazards during winter storms; clicking the map summarises them around that point. Coverage limits are stated
+on the map: road feeds cover state highways only, and gauges sit on rivers and the coast, so streets can flood where
+nothing shows. In an emergency, call 911.
+
+| Layer | What it shows | Source | Resolution · update |
+|---|---|---|---|
+| Observed rainfall | Rain fallen over the past 1, 6, 24 or 72 hours. | NOAA MRMS multi-sensor estimate (radar + rain gauges), NOAA's open data on AWS | 1 km · hourly, about 1 h behind |
+| River and tide gauges | Water level now and forecast, with the NWS flood category (action, minor, moderate, major). | NWS National Water Prediction Service | Gauges · 15 min to 1 h |
+| Coastal flooding | Water level, storm surge and the next 48 h of high tides plus surge, against local coastal flood levels. | NOAA Tides & Currents | 19 tide stations · 6 min |
+| Road incidents | Roadway flooding, closures, mud and rock slides, trees or wires down (dispatch notes are never shown). | California Highway Patrol live incidents | Points · 2 min |
+| Caltrans closures and chain controls | Storm-related lane and full closures in effect, chain controls R-1 to R-3. | Caltrans CWWP2 feeds | Points · 5 min |
+| Burn-scar debris flows | Debris-flow hazard of each small basin in recent burn areas, with the past hour's rain compared with the basin's rainfall threshold. | USGS emergency post-fire debris-flow assessments (2024 on), cached on our server | Basins · per assessment; rain hourly |
+| FEMA flood zones | 1%-a-year (100-year) and 0.2%-a-year (500-year) floodplains and floodways; where big floods are expected, not where water is now. | FEMA National Flood Hazard Layer | Shown from zoom 12 · static |
+
 **California data cache: what shapes fire behaviour everywhere in the state?** A second set of layers is kept on our
 own server for all of California, so the map and the AI copilot can read it in milliseconds. They are listed in the
 *California data (local cache)* panel; clicking the map adds their values at that point to the location summary.

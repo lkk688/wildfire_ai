@@ -87,7 +87,14 @@ python -m backend.geodata.build gridmet                     # fire-weather layer
 python -m backend.geodata.build vectors                     # FHSZ, fire history, ignitions, treatments, buildings
 python -m backend.geodata.build prefetch --all --workers 8  # statewide rasters, then their coarse levels
 python -m backend.geodata.build status
+python -m backend.debris_flow build                         # USGS post-fire debris-flow assessments (storm layer)
 ```
+
+The storm and flood layers (`backend/storm.py`) are live and need no build, except the post-fire debris-flow layer:
+`backend.debris_flow build` lists the USGS emergency assessments on ScienceBase (2025 onward plus the 2024
+archive), keeps the latest version of each fire centred in California, and writes simplified basins and perimeters
+to `derived/debris_flow/`. Rerun it when USGS publishes new assessments; restart the backend afterwards. FEMA flood
+zone tiles are cached in `backend/cache/fema_nfhl/` for 30 days.
 
 The statewide rasters are about 2,000 tiles per 30 m layer and 16,500 per 10 m layer. Planetary Computer limits
 request rates; tiles that fail are simply fetched again on the next run or when first viewed. The California

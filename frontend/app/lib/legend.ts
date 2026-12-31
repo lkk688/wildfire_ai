@@ -96,6 +96,97 @@ export const LAYER_LEGENDS: Record<string, LegendItem> = {
     note: 'NOAA HRRR / NBM models, 10 m above ground',
     swatches: WIND_CLASSES.map((c) => ({ label: c.label, color: c.color, shape: 'line' as const })),
   },
+  rain: {
+    id: 'rain',
+    title: 'Observed rainfall (inches)',
+    note: 'NOAA MRMS radar + gauges; period picked in the sidebar',
+    swatches: [
+      { label: '0.01–0.1', color: '#c6e8f7' },
+      { label: '0.1–0.25', color: '#7fc8ef' },
+      { label: '0.25–0.5', color: '#3b9be0' },
+      { label: '0.5–1', color: '#1f5fd1' },
+      { label: '1–2', color: '#2ca02c' },
+      { label: '2–3', color: '#f2d22e' },
+      { label: '3–5', color: '#f28e2b' },
+      { label: '5–8', color: '#d62728' },
+      { label: '8–12', color: '#b5179e' },
+      { label: '≥ 12', color: '#6a00a8' },
+    ],
+  },
+  gauges: {
+    id: 'gauges',
+    title: 'River and tide gauges (now or forecast)',
+    note: 'NWS flood categories; larger dot = higher',
+    swatches: [
+      { label: 'Major flooding', color: '#b5179e', shape: 'dot' },
+      { label: 'Moderate flooding', color: '#d62728', shape: 'dot' },
+      { label: 'Minor flooding', color: '#f28e2b', shape: 'dot' },
+      { label: 'Action stage (near flood)', color: '#f2d22e', shape: 'dot' },
+      { label: 'No flooding', color: '#2ca02c', shape: 'dot' },
+    ],
+  },
+  roads: {
+    id: 'roads',
+    title: 'Road incidents (CHP, live)',
+    note: 'State highways and freeways only',
+    swatches: [
+      { label: 'Roadway flooding', color: '#1f5fd1', shape: 'dot' },
+      { label: 'Road closed', color: '#d62728', shape: 'dot' },
+      { label: 'Mud / rock slide', color: '#8c564b', shape: 'dot' },
+      { label: 'Tree or wires down', color: '#2ca02c', shape: 'dot' },
+      { label: 'Other traffic hazard', color: '#f28e2b', shape: 'dot' },
+      { label: 'Wind / snow / chains', color: '#7f7f7f', shape: 'dot' },
+    ],
+  },
+  caltrans: {
+    id: 'caltrans',
+    title: 'Caltrans closures and chain controls',
+    note: 'Storm-related closures in effect; check quickmap.dot.ca.gov',
+    swatches: [
+      { label: 'Full closure (⛔)', color: '#7f1d1d', shape: 'dot' },
+      { label: 'Lane / one-way closure (!)', color: '#ea580c', shape: 'dot' },
+      { label: 'Chains R-1', color: '#f2d22e' },
+      { label: 'Chains R-2', color: '#f28e2b' },
+      { label: 'Chains R-3', color: '#d62728' },
+      { label: 'Closed / held at chain point (X)', color: '#7f1d1d' },
+      { label: 'Truck chain rules', color: '#6b7280' },
+    ],
+  },
+  tides: {
+    id: 'tides',
+    title: 'Tide stations: coastal flooding (now or next 48 h)',
+    note: 'High tide + current surge vs NWS flood levels',
+    swatches: [
+      { label: 'Major', color: '#b5179e' },
+      { label: 'Moderate', color: '#d62728' },
+      { label: 'Minor', color: '#f28e2b' },
+      { label: 'Below flood level', color: '#2ca02c' },
+      { label: 'No flood level published', color: '#94a3b8' },
+    ],
+  },
+  debris: {
+    id: 'debris',
+    title: 'Burn-scar debris-flow hazard (USGS)',
+    note: 'For a 24 mm/h (≈1 in/h) 15-minute burst',
+    swatches: [
+      { label: 'High', color: '#d62728' },
+      { label: 'Moderate', color: '#f28e2b' },
+      { label: 'Low', color: '#f2d22e' },
+      { label: 'Past-hour rain above 50% threshold (outline)', color: '#a21caf', shape: 'line' },
+    ],
+  },
+  femaZones: {
+    id: 'femaZones',
+    title: 'FEMA flood zones',
+    note: 'Effective flood maps, zoom 12+; not live',
+    swatches: [
+      { label: '1% annual chance (100-year)', color: '#00e6ff' },
+      { label: 'Regulatory floodway', color: '#ff0000' },
+      { label: '0.2% annual chance (500-year)', color: '#ff8000' },
+      { label: 'Undetermined', color: '#f2e673' },
+      { label: 'Levee-related', color: '#000000' },
+    ],
+  },
   alerts: {
     id: 'alerts',
     title: 'NWS watches, warnings, advisories',
@@ -127,4 +218,4 @@ export const LAYER_LEGENDS: Record<string, LegendItem> = {
   },
 };
 
-export const LEGEND_ORDER = ['alerts', 'wrc', 'fhsz', 'perimeters', 'hotspots', 'fuel', 'wind', 'slope', 'ndvi', 'buildings'];
+export const LEGEND_ORDER = ['gauges', 'tides', 'roads', 'caltrans', 'debris', 'alerts', 'rain', 'femaZones', 'wrc', 'fhsz', 'perimeters', 'hotspots', 'fuel', 'wind', 'slope', 'ndvi', 'buildings'];

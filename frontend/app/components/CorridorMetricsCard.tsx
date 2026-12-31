@@ -1,6 +1,7 @@
 'use client';
 
 import LocalDataAtPoint from './LocalDataAtPoint';
+import StormAtPoint from './StormAtPoint';
 import React, { useState } from 'react';
 import { Home, Flame, X, Wind, Shield, TreePine, History, Droplet, Mountain, Loader2, AlertTriangle, Layers } from 'lucide-react';
 
@@ -59,6 +60,8 @@ export default function CorridorMetricsCard({ data, onClose }: CorridorMetricsCa
         <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800"><X className="w-4 h-4" /></button>
       </div>
 
+      {/* Storm hazards load on their own, without waiting for the slower location query */}
+      <StormAtPoint key={`storm-${center.lat},${center.lng}`} lat={center.lat} lng={center.lng} />
       {data.loading && (
         <div className="flex items-center gap-2 text-xs text-slate-400 py-6 justify-center"><Loader2 className="w-4 h-4 animate-spin" /> Querying live sources…</div>
       )}

@@ -19,7 +19,16 @@ export type LayerToggles = {
   wrc: boolean;
   wind: boolean;
   alerts: boolean;
+  rain: boolean; // observed rainfall, NOAA MRMS
+  gauges: boolean; // river and tide gauges with flood status, NWS NWPS
+  roads: boolean; // CHP storm-related road incidents
+  caltrans: boolean; // Caltrans storm closures and chain controls
+  tides: boolean; // NOAA CO-OPS tide stations: surge and coming high tides vs flood levels
+  femaZones: boolean; // FEMA NFHL flood zones (zoom 12+)
+  debris: boolean; // USGS post-fire debris-flow hazard basins + past-hour rain
 };
+
+export type RainHours = 1 | 6 | 24 | 72;
 
 interface MapViewProps {
   initialView?: { lat: number; lng: number; zoom: number } | null;
@@ -36,6 +45,7 @@ interface MapViewProps {
   geoLayers: string[]; // California data-cache layers drawn as tiles (backend/geodata)
   geoOpacity: number;
   onZoomChange: (z: number) => void;
+  rainHours: RainHours;
 }
 
 const BUILDING_MIN_ZOOM = 15;
@@ -47,6 +57,8 @@ const esc = (v: any) =>
   String(v ?? '—').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 const fmt = (v: any, d = 0) => (v === null || v === undefined || Number.isNaN(v) ? '—' : Number(v).toLocaleString(undefined, { maximumFractionDigits: d }));
 const bboxParam = (b: [number, number, number, number]) => b.map((v) => v.toFixed(5)).join(',');
+const when = (v: string | null | undefined) =>
+  v ? new Date(v).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
 
 export default function MapView({
   initialView,
@@ -63,6 +75,7 @@ export default function MapView({
   geoLayers,
   geoOpacity,
   onZoomChange,
+  rainHours,
 }: MapViewProps) {
   const [map, setMap] = useState<L.Map | null>(null);
   const refs = useRef<Record<string, L.Layer | null>>({});
@@ -434,7 +447,6 @@ export default function MapView({
     const fc = alertsRef.current;
     if (!map || !fc || !layers.alerts) return;
     const t = (wxHour ?? hourNow()) * 3600000;
-    const when = (v: string | null) => (v ? new Date(v).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—');
     const rank = (p: any) =>
       (/Warning/.test(p.event) ? 30 : /Watch/.test(p.event) ? 20 : /Advisory/.test(p.event) ? 10 : 0) +
       (({ Extreme: 4, Severe: 3, Moderate: 2, Minor: 1 } as Record<string, number>)[p.severity] || 0);
@@ -494,6 +506,384 @@ export default function MapView({
     drawAlerts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wxHour]);
+
+  // ---------------------------------------------------------------- Storm: observed rainfall (NOAA MRMS, 1 km)
+  // Tiles are drawn on the server from the latest MRMS file; the URL carries its valid time so a new hour reloads them.
+  useEffect(() => {
+    if (!map) return;
+    setLayer('rain', null);
+    if (!layers.rain) return status('rain', { state: 'off' });
+    status('rain', { state: 'loading' });
+    let alive = true;
+    let stamp = '';
+    const load = () =>
+      getJSON('/api/storm/rain-info')
+        .then((d) => {
+          if (!alive) return;
+          const p = d.rain.products[`${rainHours}h`];
+          if (!p || p.error) throw new Error(p?.error || 'no MRMS rainfall product');
+          if (p.valid_utc !== stamp) {
+            stamp = p.valid_utc;
+            setLayer(
+              'rain',
+              L.tileLayer(`${API_BASE}/api/storm/rain/${rainHours}/{z}/{x}/{y}.png?v=${encodeURIComponent(stamp)}`, {
+                maxZoom: 19,
+                maxNativeZoom: 11,
+                opacity: 0.65,
+                zIndex: 380,
+                attribution: 'Rainfall: NOAA MRMS',
+              }),
+            );
+          }
+          status('rain', {
+            state: 'ok',
+            detail:
+              `Rain in the ${rainHours} h ending ${when(p.valid_utc)} (radar + rain gauges, about 1 h behind). ` +
+              `Largest total in California: ${p.max_in_ca} in. Clear = under 0.01 in or no radar coverage.`,
+          });
+        })
+        .catch((e) => alive && status('rain', { state: 'error', detail: String(e.message || e) }));
+    load();
+    const t = setInterval(load, 5 * MIN);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, layers.rain, rainHours]);
+
+  // ---------------------------------------------------------------- Storm: river and tide gauges (NWS NWPS)
+  // Gauges without NWS flood categories are left out; gauges at or above action stage are drawn larger and on top.
+  useEffect(() => {
+    if (!map) return;
+    setLayer('gauges', null);
+    if (!layers.gauges) return status('gauges', { state: 'off' });
+    status('gauges', { state: 'loading' });
+    let cancel = () => {};
+    const load = () => {
+      cancel();
+      cancel = swrJSON('/api/storm/gauges', 10 * MIN, (d) => {
+        const fc = d.gauges;
+        const shown = fc.features.filter((f: any) => f.properties.worst_category !== 'unknown');
+        const cat = (c: string) => (({ no_flooding: 'no flooding', action: 'action stage (near flood)', minor: 'minor flooding', moderate: 'moderate flooding', major: 'major flooding' } as Record<string, string>)[c] || 'not available');
+        setLayer(
+          'gauges',
+          L.geoJSON({ type: 'FeatureCollection', features: shown } as any, {
+            pointToLayer: (f, ll) => {
+              const r = f.properties.rank;
+              return L.circleMarker(ll, {
+                radius: r >= 1 ? 5 + 2 * r : 3,
+                color: r >= 1 ? '#0f172a' : '#166534',
+                weight: r >= 1 ? 1.5 : 1,
+                fillColor: f.properties.color,
+                fillOpacity: r >= 1 ? 0.95 : 0.35,
+                bubblingMouseEvents: false,
+              });
+            },
+            onEachFeature: (f, l) => {
+              const p = f.properties;
+              const stage = p.observed_stage != null ? `${fmt(p.observed_stage, 2)} ${esc(p.stage_unit)}` : '—';
+              const fcst = p.forecast_stage != null ? `<br/>Forecast: ${fmt(p.forecast_stage, 2)} ${esc(p.stage_unit)}, <b>${esc(cat(p.forecast_category))}</b>${p.forecast_time ? ` (${esc(when(p.forecast_time))})` : ''}` : '';
+              const html =
+                `<div class="text-xs" style="width:260px;white-space:normal"><b>${esc(p.name)}</b> <span style="opacity:.7">(${esc(p.lid)})</span><br/>` +
+                `Now: ${stage}, <b>${esc(cat(p.observed_category))}</b>${p.observed_time ? ` (${esc(when(p.observed_time))})` : ''}${fcst}<br/>` +
+                `<span style="opacity:.7">NWS National Water Prediction Service</span></div>`;
+              l.bindTooltip(html, { sticky: true });
+              l.bindPopup(html.replace('</div>', `<br/><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Hydrograph and flood stages at water.noaa.gov</a></div>`));
+            },
+          }),
+        );
+        const c = fc.counts || {};
+        const flooding = (c.minor || 0) + (c.moderate || 0) + (c.major || 0);
+        status('gauges', {
+          state: fc.stale ? 'info' : 'ok',
+          detail:
+            (fc.stale ? `NWPS is not answering; data as of ${when(fc.fetched_utc)}. ` : '') +
+            `${shown.length} California gauges with flood stages: ${flooding} in flood now or forecast (major ${c.major || 0}, moderate ${c.moderate || 0}, minor ${c.minor || 0}), ${c.action || 0} at action stage. Click a gauge for its hydrograph.`,
+        });
+      }, fail('gauges'));
+    };
+    load();
+    const t = setInterval(load, 10 * MIN);
+    return () => {
+      cancel();
+      clearInterval(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, layers.gauges]);
+
+  // ---------------------------------------------------------------- Storm: CHP road incidents (flooding, closures, slides, trees)
+  useEffect(() => {
+    if (!map) return;
+    setLayer('roads', null);
+    if (!layers.roads) return status('roads', { state: 'off' });
+    status('roads', { state: 'loading' });
+    let cancel = () => {};
+    const load = () => {
+      cancel();
+      cancel = swrJSON('/api/storm/road-incidents', 2 * MIN, (d) => {
+        const fc = d.roads;
+        const order: Record<string, number> = { weather: 0, hazard: 1, tree: 2, slide: 3, closure: 4, flood: 5 };
+        const feats = [...fc.features].sort((a: any, b: any) => (order[a.properties.kind] ?? 0) - (order[b.properties.kind] ?? 0));
+        setLayer(
+          'roads',
+          L.geoJSON({ type: 'FeatureCollection', features: feats } as any, {
+            pointToLayer: (f, ll) =>
+              L.circleMarker(ll, {
+                radius: ['flood', 'closure', 'slide'].includes(f.properties.kind) ? 7 : 5,
+                color: '#f8fafc',
+                weight: 1.5,
+                fillColor: f.properties.color,
+                fillOpacity: 0.95,
+                bubblingMouseEvents: false,
+              }),
+            onEachFeature: (f, l) => {
+              const p = f.properties;
+              l.bindTooltip(
+                `<div class="text-xs" style="width:260px;white-space:normal"><b>${esc(p.label)}</b><br/>${esc(p.location)}${p.location_desc ? ` <span style="opacity:.7">(${esc(p.location_desc)})</span>` : ''}<br/>` +
+                  `${esc(p.area)} · reported ${esc(when(p.time_utc))}<br/><span style="opacity:.7">CHP: ${esc(p.chp_type)}</span></div>`,
+                { sticky: true },
+              );
+            },
+          }),
+        );
+        const c = fc.counts || {};
+        status('roads', {
+          state: fc.stale ? 'info' : 'ok',
+          detail:
+            (fc.stale ? `The CHP feed is not answering; incidents as of ${when(fc.fetched_utc)}. ` : '') +
+            `${fc.features.length} open CHP incidents: ${c.flood || 0} roadway flooding, ${c.closure || 0} closures, ${c.slide || 0} slides, ${c.tree || 0} trees or wires down. State highways and freeways only; local streets are not covered.`,
+        });
+      }, fail('roads'));
+    };
+    load();
+    const t = setInterval(load, 2 * MIN);
+    return () => {
+      cancel();
+      clearInterval(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, layers.roads]);
+
+  // ---------------------------------------------------------------- Storm: Caltrans storm closures and chain controls
+  useEffect(() => {
+    if (!map) return;
+    setLayer('caltrans', null);
+    if (!layers.caltrans) return status('caltrans', { state: 'off' });
+    status('caltrans', { state: 'loading' });
+    let cancel = () => {};
+    const load = () => {
+      cancel();
+      cancel = swrJSON('/api/storm/caltrans', 5 * MIN, (d) => {
+        const fc = d.caltrans;
+        const g = L.layerGroup();
+        const rank = (p: any) => (p.type === 'closure' ? (p.kind === 'full' ? 3 : 2) : p.kind === 'RC' || p.kind === 'HT' ? 3 : 1);
+        const feats = [...fc.features].sort((a: any, b: any) => rank(a.properties) - rank(b.properties));
+        for (const f of feats) {
+          const p = f.properties;
+          const [lon, lat] = f.geometry.coordinates;
+          if (p.type === 'closure' && p.end_lat != null && p.end_lon != null) {
+            // Only the two ends are published: a straight line is drawn for short segments; longer ones (which follow
+            // winding roads) get a small marker at the far end instead.
+            const km = Math.hypot((p.end_lon - lon) * 111.32 * Math.cos((lat * Math.PI) / 180), (p.end_lat - lat) * 110.57);
+            if (km <= 15) L.polyline([[lat, lon], [p.end_lat, p.end_lon]], { color: p.color, weight: 5, opacity: 0.85, interactive: false }).addTo(g);
+            else if (km > 0.5)
+              L.circleMarker([p.end_lat, p.end_lon], { radius: 4, color: '#f8fafc', weight: 1, fillColor: p.color, fillOpacity: 0.9 })
+                .bindTooltip(`<div class="text-xs"><b>End of closure</b>: ${esc(p.label)}<br/>${esc(p.route)} ${esc(p.from)} → ${esc(p.to)} (≈${fmt(km)} km)</div>`, { sticky: true })
+                .addTo(g);
+          }
+          const code = p.type === 'chain' ? (p.kind === 'RC' ? 'X' : p.kind.replace('R-', 'R')) : p.kind === 'full' ? '⛔' : '!';
+          const m = L.marker([lat, lon], {
+            icon: L.divIcon({
+              className: '',
+              html: `<div style="background:${p.color};color:${p.color === '#f2d22e' ? '#111' : '#fff'};border:1.5px solid #f8fafc;border-radius:${p.type === 'chain' ? '3px' : '50%'};font:700 9px/14px system-ui;min-width:16px;height:16px;padding:0 2px;text-align:center;box-shadow:0 0 2px #000">${esc(code)}</div>`,
+              iconSize: [18, 18],
+              iconAnchor: [9, 9],
+            }),
+            bubblingMouseEvents: false,
+          } as any);
+          const html =
+            `<div class="text-xs" style="width:270px;white-space:normal"><b>${esc(p.label)}</b><br/>${esc(p.route)} ${esc(p.direction || '')}<br/>` +
+            (p.type === 'closure'
+              ? `${esc(p.from)}${p.to && p.to !== p.from ? ` → ${esc(p.to)}` : ''}<br/>${p.lanes_closed ? `${esc(p.lanes_closed)} of ${esc(p.lanes_total)} lanes · ` : ''}` +
+                `since ${esc(when(p.start_utc))}${p.end_utc ? `, expected until ${esc(when(p.end_utc))}` : ', no end time given'}${p.confirmed_in_place ? '' : ' (scheduled window)'}`
+              : `${esc(p.from)}${p.elevation_ft ? ` · ${esc(p.elevation_ft)} ft` : ''}<br/>In effect since ${esc(when(p.start_utc))}`) +
+            `<br/><span style="opacity:.7">Caltrans (${esc(p.county)} County)</span></div>`;
+          m.bindTooltip(html, { sticky: true });
+          m.addTo(g);
+        }
+        setLayer('caltrans', g);
+        const c = fc.counts || {};
+        status('caltrans', {
+          state: fc.stale ? 'info' : 'ok',
+          detail:
+            (fc.stale ? `Caltrans is not answering; data as of ${when(fc.fetched_utc)}. ` : '') +
+            `${(c.full || 0) + (c.partial || 0)} storm-related closures in effect (${c.full || 0} full), chain controls: R-1 ${c['R-1'] || 0}, R-2 ${c['R-2'] || 0}, R-3 ${c['R-3'] || 0}, closed ${c.RC || 0}. Check quickmap.dot.ca.gov before driving.`,
+        });
+      }, fail('caltrans'));
+    };
+    load();
+    const t = setInterval(load, 5 * MIN);
+    return () => {
+      cancel();
+      clearInterval(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, layers.caltrans]);
+
+  // ---------------------------------------------------------------- Storm: coastal water levels (NOAA CO-OPS)
+  useEffect(() => {
+    if (!map) return;
+    setLayer('tides', null);
+    if (!layers.tides) return status('tides', { state: 'off' });
+    status('tides', { state: 'loading' });
+    let cancel = () => {};
+    const load = () => {
+      cancel();
+      cancel = swrJSON('/api/storm/tides', 6 * MIN, (d) => {
+        const fc = d.tides;
+        const cat = (c: string) => (({ no_flooding: 'below flood level', minor: 'minor coastal flooding', moderate: 'moderate coastal flooding', major: 'major coastal flooding' } as Record<string, string>)[c] || 'no flood level published');
+        setLayer(
+          'tides',
+          L.geoJSON(fc as any, {
+            pointToLayer: (f, ll) => {
+              const r = f.properties.rank;
+              return L.marker(ll, {
+                icon: L.divIcon({
+                  className: '',
+                  html: `<div style="width:${r >= 2 ? 18 : 13}px;height:${r >= 2 ? 18 : 13}px;background:${f.properties.color};border:2px solid #e0f2fe;transform:rotate(45deg);box-shadow:0 0 3px #000"></div>`,
+                  iconSize: [18, 18],
+                  iconAnchor: [9, 9],
+                }),
+                bubblingMouseEvents: false,
+                zIndexOffset: 100 * r,
+              } as any);
+            },
+            onEachFeature: (f, l) => {
+              const p = f.properties;
+              const t = p.thresholds_ft_mllw || {};
+              const mx = p.max_high_48h;
+              const html =
+                `<div class="text-xs" style="width:280px;white-space:normal"><b>${esc(p.name)}</b> tide station<br/>` +
+                `Now: ${p.observed_ft != null ? `${fmt(p.observed_ft, 2)} ft` : '—'}${p.surge_ft != null ? `, surge ${p.surge_ft >= 0 ? '+' : ''}${fmt(p.surge_ft, 2)} ft above the predicted tide` : ''}${p.observed_time ? ` (${esc(when(p.observed_time))})` : ''}<br/>` +
+                (mx ? `Highest tide in the next 48 h: ${fmt(mx.tide_ft, 2)} ft at ${esc(when(mx.time))}${p.surge_ft > 0 ? `, about <b>${fmt(mx.with_surge_ft, 2)} ft</b> with today's surge` : ''}<br/>` : '') +
+                (t.minor != null ? `Flood levels: minor ${fmt(t.minor, 2)}, moderate ${fmt(t.moderate, 2)}${t.major != null ? `, major ${fmt(t.major, 2)}` : ''} ft<br/>` : '') +
+                `<b>${esc(cat(p.worst_category))}</b>${p.margin_to_minor_ft != null && p.worst_category === 'no_flooding' ? ` (${fmt(p.margin_to_minor_ft, 2)} ft below minor)` : ''}<br/>` +
+                `<span style="opacity:.7">Feet above mean lower low water · NOAA Tides &amp; Currents</span></div>`;
+              l.bindTooltip(html, { sticky: true });
+              l.bindPopup(html.replace('</div>', `<br/><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Water level chart at tidesandcurrents.noaa.gov</a></div>`));
+            },
+          }),
+        );
+        const flood = fc.features.filter((f: any) => f.properties.rank >= 2);
+        status('tides', {
+          state: fc.stale ? 'info' : 'ok',
+          detail:
+            (fc.stale ? `NOAA Tides & Currents is not answering; data as of ${when(fc.fetched_utc)}. ` : '') +
+            (flood.length
+              ? `${flood.length} tide station(s) at or forecast to reach coastal flood level within 48 h: ${flood.map((f: any) => f.properties.name).join(', ')}. `
+              : `No tide station at or forecast to reach coastal flood level in the next 48 h. `) +
+            `Forecast = predicted high tide + today's surge; waves are not included.`,
+        });
+      }, fail('tides'));
+    };
+    load();
+    const t = setInterval(load, 6 * MIN);
+    return () => {
+      cancel();
+      clearInterval(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, layers.tides]);
+
+  // ---------------------------------------------------------------- Storm: FEMA flood zones (NFHL), zoom 12+
+  useEffect(() => {
+    if (!map) return;
+    setLayer('femaZones', null);
+    if (!layers.femaZones) return status('femaZones', { state: 'off' });
+    setLayer(
+      'femaZones',
+      L.tileLayer(`${API_BASE}/api/storm/fema/{z}/{x}/{y}.png`, {
+        minZoom: 12,
+        maxZoom: 19,
+        maxNativeZoom: 17,
+        opacity: 0.8,
+        zIndex: 360,
+        attribution: 'Flood zones: FEMA NFHL',
+      }),
+    );
+    const report = () =>
+      status('femaZones', map.getZoom() < 12
+        ? { state: 'info', detail: 'Zoom in to street level (zoom 12+) to see FEMA flood zones. Clicking the map gives the zone at any zoom.' }
+        : { state: 'ok', detail: 'FEMA effective flood maps: where a 1%-a-year (100-year) or 0.2%-a-year (500-year) flood is expected to reach. Not live: it does not show where water is now.' });
+    report();
+    map.on('zoomend', report);
+    return () => {
+      map.off('zoomend', report);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, layers.femaZones]);
+
+  // ---------------------------------------------------------------- Storm: post-fire debris-flow hazard (USGS) + past-hour rain
+  useEffect(() => {
+    if (!map) return;
+    setLayer('debris', null);
+    if (!layers.debris) return status('debris', { state: 'off' });
+    status('debris', { state: 'loading' });
+    let cancel = () => {};
+    const renderer = L.canvas({ padding: 0.3 });
+    const load = () => {
+      cancel();
+      cancel = swrJSON('/api/storm/debris-flow', 10 * MIN, (d) => {
+        const fc = d.debris;
+        const g = L.layerGroup();
+        L.geoJSON(fc.perimeters as any, {
+          renderer,
+          interactive: false,
+          style: { color: '#e2e8f0', weight: 1.2, dashArray: '4 3', fill: false },
+        } as any).addTo(g);
+        L.geoJSON(fc as any, {
+          renderer,
+          style: (f: any) => {
+            const p = f.properties;
+            const hot = p.over_r60_50;
+            return { color: hot ? '#a21caf' : p.color, weight: hot ? 2.5 : 0.4, fillColor: p.color, fillOpacity: p.hazard >= 2 ? 0.5 : 0.3 };
+          },
+          onEachFeature: (f: any, l: L.Layer) => {
+            const p = f.properties;
+            const inh = (mm: number | null) => (mm == null ? '—' : `${fmt(mm / 25.4, 2)} in`);
+            l.bindTooltip(
+              `<div class="text-xs" style="width:290px;white-space:normal"><b>${esc(p.fire)} burn area</b> <span style="opacity:.7">(fire began ${esc(p.fire_start)})</span><br/>` +
+                `Debris-flow hazard: <b>${esc(p.hazard_label)}</b> for a ${esc(p.design_i15)} mm/h (${fmt(p.design_i15 / 25.4, 2)} in/h) 15-min burst: likelihood ${fmt(p.p * 100)}%, volume ≈ ${fmt(p.vol_m3)} m³<br/>` +
+                `50% chance of a debris flow at a 15-min rate of ${fmt(p.i15_50)} mm/h (${fmt(p.i15_50 / 25.4, 2)} in/h), or ${inh(p.r60_50)} within an hour<br/>` +
+                `Past hour here: <b>${inh(p.rain1h_mm)}</b>${p.over_r60_75 ? ' <b style="color:#f0abfc">above the 75% threshold</b>' : p.over_r60_50 ? ' <b style="color:#f0abfc">above the 50% threshold</b>' : ''}<br/>` +
+                `<span style="opacity:.7">USGS post-fire debris-flow assessment · rain NOAA MRMS</span></div>`,
+              { sticky: true },
+            );
+          },
+        } as any).addTo(g);
+        setLayer('debris', g);
+        status('debris', {
+          state: fc.stale ? 'info' : fc.basins_over_r60_50 ? 'info' : 'ok',
+          detail:
+            `${fc.fires.length} recent burn areas with USGS debris-flow assessments (${fc.features.length.toLocaleString()} basins), coloured by hazard for a ${fc.design_i15_mm_h} mm/h burst. ` +
+            (fc.rain_valid_utc
+              ? fc.basins_over_r60_50
+                ? `⚠ ${fc.basins_over_r60_50} basins (outlined purple) had more rain in the past hour (to ${when(fc.rain_valid_utc)}) than their 50% debris-flow threshold. `
+                : `No basin's past-hour rain (to ${when(fc.rain_valid_utc)}) reached its 50% threshold. `
+              : 'Past-hour rain not available. ') +
+            'Short bursts trigger debris flows: follow evacuation orders below burn scars.',
+        });
+      }, fail('debris'));
+    };
+    load();
+    const t = setInterval(load, 10 * MIN);
+    return () => {
+      cancel();
+      clearInterval(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, layers.debris]);
 
   // ---------------------------------------------------------------- Building footprints (viewport, zoom >= 15)
   useEffect(() => {

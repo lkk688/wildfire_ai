@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Optional, List, Dict, Any
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -241,6 +242,93 @@ def get_weather_model_status():
 def get_weather_alerts(area: str = Query("CA", pattern="^[A-Z]{2}$")):
     """Active NWS watches, warnings and advisories for a state, as polygons (forecast zones or storm polygons)."""
     return {"success": True, "alerts": _live(lambda: live.nws_alert_areas(area))}
+
+
+@app.on_event("startup")
+def _start_storm_ingest():
+    """Keep the MRMS observed-rainfall grids current (backend/storm.py); set STORM_INGEST=0 to switch off."""
+    if os.environ.get("STORM_INGEST", "1") != "0":
+        from backend import storm
+        storm.start_background()
+
+
+@app.get("/api/storm/rain-info")
+def get_storm_rain_info():
+    """Observed rainfall (NOAA MRMS, radar + gauges): valid time and California maximum of each accumulation."""
+    from backend import storm
+    return {"success": True, "rain": _live(storm.rain_info)}
+
+
+@app.get("/api/storm/rain/{hours}/{z}/{x}/{y}.png")
+def get_storm_rain_tile(hours: int, z: int, x: int, y: int):
+    """Map tile of observed rainfall over the past `hours` (1, 6, 24 or 72), coloured in NWS-style inch classes."""
+    from backend import storm
+    if hours not in storm.RAIN_PRODUCTS:
+        raise HTTPException(status_code=400, detail=f"hours must be one of {sorted(storm.RAIN_PRODUCTS)}")
+    if not (0 <= z <= 14 and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
+        raise HTTPException(status_code=400, detail="tile outside the map")
+    try:
+        png = storm.rain_tile(hours, z, x, y)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=503, detail=f"MRMS rainfall unavailable: {type(e).__name__}: {str(e)[:160]}")
+    return Response(content=png or _empty_png(), media_type="image/png", headers={"Cache-Control": "public, max-age=300"})
+
+
+@app.get("/api/storm/gauges")
+def get_storm_gauges():
+    """California river and tide gauges with observed and forecast NWS flood category (NWS NWPS)."""
+    from backend import storm
+    return {"success": True, "gauges": _live(storm.gauges)}
+
+
+@app.get("/api/storm/road-incidents")
+def get_storm_road_incidents():
+    """Live CHP incidents related to storms: roadway flooding, closures, slides, trees or wires down."""
+    from backend import storm
+    return {"success": True, "roads": _live(storm.road_incidents)}
+
+
+@app.get("/api/storm/tides")
+def get_storm_tides():
+    """NOAA tide stations in California: observed level, storm surge, coming high tides vs coastal flood thresholds."""
+    from backend import storm
+    return {"success": True, "tides": _live(storm.tides)}
+
+
+@app.get("/api/storm/caltrans")
+def get_storm_caltrans():
+    """Storm-related Caltrans closures in effect now and chain controls in effect."""
+    from backend import storm
+    return {"success": True, "caltrans": _live(storm.caltrans)}
+
+
+@app.get("/api/storm/fema/{z}/{x}/{y}.png")
+def get_storm_fema_tile(z: int, x: int, y: int):
+    """FEMA flood hazard zones (NFHL) as a map tile, zoom 12-17; cached on this server."""
+    from backend import storm
+    if not (storm.FEMA_MIN_Z <= z <= storm.FEMA_MAX_Z and 0 <= x < 2 ** z and 0 <= y < 2 ** z):
+        raise HTTPException(status_code=400, detail=f"zoom must be {storm.FEMA_MIN_Z}-{storm.FEMA_MAX_Z}")
+    try:
+        png = storm.fema_tile(z, x, y)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=503, detail=f"FEMA flood map unavailable: {type(e).__name__}: {str(e)[:160]}")
+    return Response(content=png or _empty_png(), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/api/storm/debris-flow")
+def get_storm_debris_flow():
+    """USGS post-fire debris-flow hazard basins for recent California burn areas, with past-hour rain vs thresholds."""
+    from backend import debris_flow
+    return {"success": True, "debris": _live(debris_flow.live_layer)}
+
+
+@app.get("/api/storm/point")
+def get_storm_point(lat: float = Query(..., ge=32, le=42.5), lng: float = Query(..., ge=-125, le=-114),
+                    radius_km: float = Query(10.0, gt=0, le=50)):
+    """Storm hazards at and around a point: rainfall, NWS alerts, flooding gauges, road incidents and Caltrans
+    closures, nearby tide stations, FEMA flood zone, post-fire debris-flow basin."""
+    from backend import storm
+    return {"success": True, "storm": _live(lambda: storm.point_summary(lat, lng, radius_km))}
 
 
 @app.get("/api/weather/wind-grid")
