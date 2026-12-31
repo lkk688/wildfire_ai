@@ -2,11 +2,12 @@
 
 This project tests whether today's AI image models can judge wildfire damage and wildfire risk for individual homes
 from aerial photos, and measures the answer against what really happened in California fires. It also includes a
-web demo with two parts: a map of live public wildfire data, and a browser for every AI answer in the evaluation.
+web demo, **Natural Hazards AI**, with two parts: a map of live public data on wildfire, storm and flood hazards in
+California, and a browser for every AI answer in the evaluation.
 
 [![How to use the web demo: 1-minute highlights](docs/assets/tutorial.gif)](docs/assets/tutorial.mp4)
 
-*The web demo, recorded from the running app. **[Full 4-minute tutorial](docs/assets/tutorial.mp4)** (captions, no
+*The web demo, recorded from the running app. **[Full tutorial, 4 min 20 s](docs/assets/tutorial.mp4)** (captions, no
 audio).*
 
 **Contents**
@@ -115,23 +116,27 @@ All numbers with confidence intervals: **[docs/RESULTS.md](docs/RESULTS.md)**.
 
 ## 4. The web demo
 
-The demo has two views, switched by the **Risk Map** and **VLM Evaluation** tabs at the top of the page. A short guide opens on the first visit and can be reopened
+The demo, **Natural Hazards AI**, has two views, switched by the **Risk Map** and **VLM Evaluation** tabs at the top of the page. A short guide opens on the first visit and can be reopened
 with **Guide**. **Nothing is mocked:** every value is fetched from a public source or read from a stored result of
 the evaluation, and if a source is down the page says so instead of showing a placeholder.
 
 | | Risk map | AI evaluation browser |
 |---|---|---|
-| **Answers** | Where could fire start or spread, and what are conditions right now? | Can AI tell from aerial photos which homes burn? |
-| **Step 1** | Pick a region: San Bruno, the San Jose foothills or the Santa Cruz Mountains. | Choose a question: *after the fire* (T3) or *before the fire* (T2). |
+| **Answers** | Where could fire start or spread, where is it flooding, and what are conditions right now? | Can AI tell from aerial photos which homes burn? |
+| **Step 1** | Pick the hazard (**Wildfire** or **Storm & flood**) and a region, or search an address. | Choose a question: *after the fire* (T3) or *before the fire* (T2). |
 | **Step 2** | Switch layers on and off; the legend explains every colour. | Read the scoreboard: one bar per model. |
 | **Step 3** | Click any spot for a summary from all sources. | Open one home: its photos, the inspection result and every model's answer. |
 | **Step 4** | Drag the weather time slider from the past day to about 10 days ahead. | Press **Run** to ask a model the same question again, live. |
 
 ### 4.1 Risk map (live public data)
 
-The map shows wildfire hazard, current fires and fire weather for the selected region. The left panel holds the
-region picker, the current conditions at the region centre, the weather controls and the layer switches. Under each
-switch a status line says what was loaded and from when, or why a source failed.
+The map shows wildfire hazard, current fires and fire weather for the selected region, and storm and flood hazards
+across California. The **Wildfire / Storm & flood** switch at the top of the left panel picks a set of layers in one
+click; every layer can still be switched on and off by hand. The search box above the map finds an address or place
+in California (Esri World Geocoder) and shows the location summary there. The left panel also holds the region
+picker, the current conditions at the region centre, the weather controls and the layer switches. Under each switch
+a status line says what was loaded and from when, or why a source failed. On a phone the panel slides in from the
+**Layers** button and the map fills the screen.
 
 ![Risk map of the Santa Cruz Mountains: CAL FIRE hazard zones, past fire perimeters, RAWS fuel moisture and the legend](docs/assets/ui_map_layers.jpg)
 
@@ -157,6 +162,32 @@ state hazard zones cell by cell, and the **AI copilot** answers questions using 
 LLM key on the server).
 
 ![Data sources and live status dialog](docs/assets/ui_sources.jpg)
+
+**Storm & flood.** The storm view shows rain fallen since the storm began, NWS watches and warnings, river and tide
+gauges coloured by flood category, road incidents and Caltrans closures and chain controls, and burn scars that can
+send debris flows. Clicking a gauge opens its hydrograph; hovering over a road marker shows the incident type, place and time.
+
+![Storm & flood view of the Bay Area: rain over the past 72 hours, NWS alerts, river and tide gauges, CHP incidents and Caltrans closures](docs/assets/ui_storm_map.jpg)
+
+Searching an address gives the hazards around that point: rain over 1 to 72 hours, the alerts in effect, the FEMA
+flood zone, the nearest river and tide gauges, road incidents within 10 km and Caltrans closures within 20 km. Below,
+Alviso in San Jose lies in FEMA zone AE (the 100-year floodplain) with FEMA flood zones drawn on the map.
+
+![Location summary in storm mode after searching Alviso, San Jose, with FEMA flood zones on the map](docs/assets/ui_storm_point.jpg)
+
+After a wildfire, short bursts of intense rain can send debris flows out of the burned hills. The USGS rates each
+small basin in recent burn areas; the map outlines a basin when the past hour's rain passed its threshold.
+
+![USGS debris-flow hazard of the 2025 Eaton Fire burn scar above Altadena and Sierra Madre](docs/assets/ui_storm_debris.jpg)
+
+The same map on a phone (390 px wide): the layer panel slides in from **Layers**, the legend folds away, and the
+location summary opens at the bottom.
+
+<p>
+  <img src="docs/assets/ui_storm_phone_map.jpg" width="260" alt="Storm view on a phone">
+  &nbsp;
+  <img src="docs/assets/ui_storm_phone_card.jpg" width="260" alt="Location summary on a phone after searching Pescadero">
+</p>
 
 ### 4.2 Map data sources
 

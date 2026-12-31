@@ -29,6 +29,8 @@ export type LayerToggles = {
 };
 
 export type RainHours = 1 | 6 | 24 | 72;
+// Programmatic map moves from outside the map: fly to a view, or fly and run the point query there (address search).
+export type MapCommand = { kind: 'fly' | 'query'; lat: number; lng: number; zoom?: number; t: number };
 
 interface MapViewProps {
   initialView?: { lat: number; lng: number; zoom: number } | null;
@@ -46,6 +48,7 @@ interface MapViewProps {
   geoOpacity: number;
   onZoomChange: (z: number) => void;
   rainHours: RainHours;
+  command?: MapCommand | null;
 }
 
 const BUILDING_MIN_ZOOM = 15;
@@ -55,6 +58,8 @@ const DAY = 24 * 60 * MIN;
 // Text from external feeds goes into tooltips: escape it.
 const esc = (v: any) =>
   String(v ?? '—').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+// long NWS zone lists would cover half the map in a tooltip
+const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n).replace(/[;,]?\s+\S*$/, '')}; …` : t);
 const fmt = (v: any, d = 0) => (v === null || v === undefined || Number.isNaN(v) ? '—' : Number(v).toLocaleString(undefined, { maximumFractionDigits: d }));
 const bboxParam = (b: [number, number, number, number]) => b.map((v) => v.toFixed(5)).join(',');
 const when = (v: string | null | undefined) =>
@@ -76,6 +81,7 @@ export default function MapView({
   geoOpacity,
   onZoomChange,
   rainHours,
+  command,
 }: MapViewProps) {
   const [map, setMap] = useState<L.Map | null>(null);
   const refs = useRef<Record<string, L.Layer | null>>({});
@@ -464,7 +470,7 @@ export default function MapView({
           l.bindTooltip(
             `<div class="text-xs" style="width:300px;white-space:normal"><b>${esc(f.properties.event)}</b> <span style="opacity:.7">(${esc(f.properties.severity)})</span><br/>` +
               `${esc(when(f.properties.onset))} – ${esc(when(f.properties.ends))}<br/>` +
-              `<span style="opacity:.8">${esc(f.properties.area)}</span><br/><span style="opacity:.7">${esc(f.properties.sender)} · National Weather Service</span></div>`,
+              `<span style="opacity:.8">${esc(clip(f.properties.area || '', 160))}</span><br/><span style="opacity:.7">${esc(f.properties.sender)} · National Weather Service</span></div>`,
             { sticky: true },
           ),
       }),
@@ -1009,6 +1015,19 @@ export default function MapView({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map]);
+
+  // ---------------------------------------------------------------- Commands from outside (hazard switch, address search)
+  useEffect(() => {
+    if (!map || !command) return;
+    const ll = L.latLng(command.lat, command.lng);
+    if (command.kind === 'fly') {
+      map.flyTo(ll, command.zoom ?? map.getZoom(), { duration: 1.2 });
+      return;
+    }
+    map.flyTo(ll, Math.max(command.zoom ?? 14, map.getZoom()), { duration: 1.2 });
+    map.once('moveend', () => map.fire('click', { latlng: ll }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, command?.t]);
 
   return (
     <div className="w-full h-full relative">

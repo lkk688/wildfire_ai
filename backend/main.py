@@ -288,6 +288,23 @@ def get_storm_road_incidents():
     return {"success": True, "roads": _live(storm.road_incidents)}
 
 
+@app.get("/api/geocode")
+def get_geocode(q: str = Query(..., min_length=2, max_length=200)):
+    """Address or place search in California (Esri World Geocoder, results not stored)."""
+    def run():
+        d = live._get("https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates",
+                      {"SingleLine": q, "f": "json", "maxLocations": 5, "outFields": "Match_addr,Addr_type",
+                       "countryCode": "USA", "searchExtent": "-124.6,32.4,-114.0,42.1"}, timeout=20).json()
+        out = []
+        for c in d.get("candidates", []):
+            x, y = c["location"]["x"], c["location"]["y"]
+            if -124.6 <= x <= -114.0 and 32.4 <= y <= 42.1 and c.get("score", 0) >= 80:
+                out.append({"label": c["address"], "lat": round(y, 6), "lng": round(x, 6),
+                            "type": (c.get("attributes") or {}).get("Addr_type")})
+        return out
+    return {"success": True, "results": _live(run), "source": "Esri World Geocoder"}
+
+
 @app.get("/api/storm/tides")
 def get_storm_tides():
     """NOAA tide stations in California: observed level, storm surge, coming high tides vs coastal flood thresholds."""

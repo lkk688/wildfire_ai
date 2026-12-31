@@ -267,19 +267,20 @@ I do not have insurance scores or property records.`,
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end">
+    <div className="fixed bottom-3 right-3 md:bottom-5 md:right-5 z-40 flex flex-col items-end">
       {/* Floating Action Button (Collapsed state) */}
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="group flex items-center gap-3 px-5 py-3.5 rounded-full bg-gradient-to-r from-orange-500 via-amber-600 to-orange-600 hover:from-orange-400 hover:to-orange-500 text-slate-950 font-extrabold shadow-2xl shadow-orange-500/30 border border-orange-400/50 transition-all duration-300 hover:scale-105 active:scale-95 glow-orange"
+          aria-label="AI Hazard Copilot"
+          className="group flex items-center gap-3 px-3.5 py-3.5 md:px-5 rounded-full bg-gradient-to-r from-orange-500 via-amber-600 to-orange-600 hover:from-orange-400 hover:to-orange-500 text-slate-950 font-extrabold shadow-2xl shadow-orange-500/30 border border-orange-400/50 transition-all duration-300 hover:scale-105 active:scale-95 glow-orange"
         >
           <div className="relative">
             <Bot className="w-6 h-6 text-slate-950 animate-bounce" />
             <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-slate-950 animate-pulse" />
           </div>
-          <div className="text-left">
-            <div className="text-xs uppercase tracking-wider text-slate-950 font-black">AI Wildfire Copilot</div>
+          <div className="text-left hidden md:block">
+            <div className="text-xs uppercase tracking-wider text-slate-950 font-black">AI Hazard Copilot</div>
             <div className="text-[10px] text-slate-900 font-medium">Tools use live public data</div>
           </div>
         </button>
@@ -298,7 +299,7 @@ I do not have insurance scores or property records.`,
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                    Wildfire AI Copilot
+                    AI Hazard Copilot
                     <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                       {providerModel}
                     </span>

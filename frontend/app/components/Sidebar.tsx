@@ -4,9 +4,10 @@ import React, { useEffect, useState } from 'react';
 import {
   Flame, Layers, Eye, ShieldAlert, Sparkles, MapPin, Shield, Wind, BookOpen, Home, Mountain, Droplet, Radio, Scale,
   AlertTriangle, CheckCircle2, Loader2, Info, Thermometer, CloudSun, CloudRain, Waves, TrafficCone,
-  Construction, Anchor, Droplets, MountainSnow,
+  Construction, Anchor, Droplets, MountainSnow, X,
 } from 'lucide-react';
 import type { LayerToggles, RainHours } from './MapView';
+import type { Hazard } from '../page';
 import { bellwetherCategories } from '../lib/legend';
 import { LayerState, REGIONS, getJSON } from '../lib/api';
 import { WX_ORDER, WX_VARS, WxVar } from '../lib/weatherVars';
@@ -35,6 +36,9 @@ interface SidebarProps {
   mapZoom: number;
   rainHours: RainHours;
   setRainHours: (h: RainHours) => void;
+  hazard: Hazard;
+  setHazard: (h: Hazard) => void;
+  onClose?: () => void; // phones: close the slide-in panel
 }
 
 const LAYERS: Array<{ id: keyof LayerToggles; title: string; source: string; icon: React.ReactNode; tone: string }> = [
@@ -139,60 +143,13 @@ function Conditions({ region, layers, setLayers }: { region: string; layers: Lay
 export default function Sidebar({
   activeLayer, setActiveLayer, selectedRegion, setSelectedRegion, layers, setLayers, layerStatus, opacity, setOpacity,
   layerStats, onOpenDataCatalog, onOpenModelEvaluation, onSwitchToVision, wxField, setWxField,
-  geoLayers, setGeoLayers, geoOpacity, setGeoOpacity, mapZoom, rainHours, setRainHours,
+  geoLayers, setGeoLayers, geoOpacity, setGeoOpacity, mapZoom, rainHours, setRainHours, hazard, setHazard, onClose,
 }: SidebarProps) {
   // Bellwether categories for the model shown on the map (same cut-offs as the overlay)
   const bwWhich: '1yr' | '5yr' = activeLayer === '5yr' ? '5yr' : '1yr';
   const riskCategories = bellwetherCategories(bwWhich);
 
-  return (
-    <aside className="w-96 glass-panel h-screen flex flex-col z-20 shadow-2xl overflow-y-auto border-r border-slate-800">
-      <div className="p-5 border-b border-slate-800/80 bg-slate-900/40">
-        <div className="flex items-center gap-3 mb-2">
-          <div className="p-2.5 rounded-xl bg-orange-500/20 text-orange-400 border border-orange-500/30">
-            <Flame className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="font-bold text-lg text-slate-100 tracking-wide">Wildfire AI Platform</h1>
-            <p className="text-xs text-orange-400 font-medium">Live public data · research prototype</p>
-          </div>
-        </div>
-        <p className="text-[12px] text-slate-300 leading-snug">
-          Wildfire hazard and today&apos;s fire conditions for three Bay Area communities at the edge of wildland. Pick a region,
-          switch layers on, and click the map.
-        </p>
-
-        <div className="mt-3">
-          <label className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider mb-1 flex items-center gap-1.5">
-            <MapPin className="w-3.5 h-3.5 text-orange-400" /> Region
-          </label>
-          <select
-            value={selectedRegion}
-            onChange={(e) => setSelectedRegion(e.target.value)}
-            className="w-full bg-slate-900 border border-slate-700 text-slate-100 text-xs font-semibold rounded-xl p-2.5 outline-none focus:border-orange-500 cursor-pointer"
-          >
-            {Object.entries(REGIONS).map(([k, r]) => (
-              <option key={k} value={k}>{r.name}</option>
-            ))}
-          </select>
-        </div>
-
-        <button onClick={onOpenModelEvaluation} className="w-full mt-2.5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-orange-500/25 via-slate-800 to-purple-500/25 hover:from-orange-500/35 hover:to-purple-500/35 border border-orange-500/40 text-xs font-bold text-orange-200 flex items-center justify-center gap-2">
-          <Scale className="w-4 h-4 text-orange-400" /> Bellwether vs FHSZ analysis
-        </button>
-        <button onClick={onOpenDataCatalog} className="w-full mt-2 py-2 px-3 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300 flex items-center justify-center gap-2">
-          <BookOpen className="w-4 h-4 text-amber-400" /> Data sources & live status
-        </button>
-        {onSwitchToVision && (
-          <button onClick={onSwitchToVision} className="w-full mt-2 py-2.5 px-3 rounded-xl bg-gradient-to-r from-purple-950/60 via-slate-900 to-indigo-950/60 border border-purple-500/40 text-xs font-bold text-purple-200 flex items-center justify-center gap-2">
-            <Eye className="w-4 h-4 text-purple-400" /> VLM evaluation (held-out fires)
-          </button>
-        )}
-      </div>
-
-      <div className="p-5 space-y-4 flex-1">
-        <Conditions region={selectedRegion} layers={layers} setLayers={setLayers} />
-
+  const stormPanel = (
         <div id="storm-panel" className="space-y-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 uppercase tracking-wider">
             <CloudRain className="w-4 h-4 text-blue-400" /> Storm &amp; flood: live
@@ -245,6 +202,83 @@ export default function Sidebar({
             </label>
           ))}
         </div>
+  );
+
+  return (
+    <aside className="w-[88vw] max-w-96 md:w-96 glass-panel bg-slate-950 md:bg-transparent h-[100dvh] md:h-screen flex flex-col z-20 shadow-2xl overflow-y-auto border-r border-slate-800">
+      <div className="p-5 border-b border-slate-800/80 bg-slate-900/40">
+        <div className="flex items-center gap-3 mb-2">
+          <div className="p-2.5 rounded-xl bg-orange-500/20 text-orange-400 border border-orange-500/30">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <div className="flex-1">
+            <h1 className="font-bold text-lg text-slate-100 tracking-wide">Natural Hazards AI</h1>
+            <p className="text-xs text-orange-400 font-medium">Wildfire · storm · flood · live public data</p>
+          </div>
+          {onClose && (
+            <button onClick={onClose} aria-label="Close panel" className="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer">
+              <X className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+        <p className="text-[12px] text-slate-300 leading-snug">
+          Wildfire, storm and flood hazards in California from live public data, with three Bay Area communities at the edge
+          of wildland as pilot regions. Switch layers on and click the map to see the hazards at any spot.
+        </p>
+
+        <div id="hazard-switch" className="mt-3 grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-900/70 border border-slate-800">
+          {([
+            ['wildfire', 'Wildfire', <Flame key="f" className="w-4 h-4" />, 'from-orange-500 to-rose-600'],
+            ['storm', 'Storm & flood', <CloudRain key="s" className="w-4 h-4" />, 'from-sky-500 to-blue-700'],
+          ] as const).map(([id, label, icon, grad]) => (
+            <button
+              key={id}
+              onClick={() => setHazard(id)}
+              aria-pressed={hazard === id}
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${hazard === id ? `bg-gradient-to-r ${grad} text-white shadow-lg` : 'text-slate-400 hover:text-white hover:bg-slate-800/60'}`}
+            >
+              {icon} {label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1 text-[10px] text-slate-500 leading-snug">
+          {hazard === 'storm'
+            ? 'Rain, rivers, coast, road closures and burn-scar debris flows, statewide. Search an address or click the map.'
+            : 'Fire hazard, active fires, fuels and fire weather. Storm layers stay available below.'}
+        </p>
+
+        <div className="mt-3">
+          <label className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider mb-1 flex items-center gap-1.5">
+            <MapPin className="w-3.5 h-3.5 text-orange-400" /> Region
+          </label>
+          <select
+            value={selectedRegion}
+            onChange={(e) => setSelectedRegion(e.target.value)}
+            className="w-full bg-slate-900 border border-slate-700 text-slate-100 text-xs font-semibold rounded-xl p-2.5 outline-none focus:border-orange-500 cursor-pointer"
+          >
+            {Object.entries(REGIONS).map(([k, r]) => (
+              <option key={k} value={k}>{r.name}</option>
+            ))}
+          </select>
+        </div>
+
+        {hazard === 'wildfire' && <button onClick={onOpenModelEvaluation} className="w-full mt-2.5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-orange-500/25 via-slate-800 to-purple-500/25 hover:from-orange-500/35 hover:to-purple-500/35 border border-orange-500/40 text-xs font-bold text-orange-200 flex items-center justify-center gap-2">
+          <Scale className="w-4 h-4 text-orange-400" /> Bellwether vs FHSZ analysis
+        </button>}
+        <button onClick={onOpenDataCatalog} className="w-full mt-2 py-2 px-3 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300 flex items-center justify-center gap-2">
+          <BookOpen className="w-4 h-4 text-amber-400" /> Data sources & live status
+        </button>
+        {onSwitchToVision && hazard === 'wildfire' && (
+          <button onClick={onSwitchToVision} className="w-full mt-2 py-2.5 px-3 rounded-xl bg-gradient-to-r from-purple-950/60 via-slate-900 to-indigo-950/60 border border-purple-500/40 text-xs font-bold text-purple-200 flex items-center justify-center gap-2">
+            <Eye className="w-4 h-4 text-purple-400" /> VLM evaluation (held-out fires)
+          </button>
+        )}
+      </div>
+
+      <div className="p-5 space-y-4 flex-1">
+        {hazard === 'storm' && stormPanel}
+        <Conditions region={selectedRegion} layers={layers} setLayers={setLayers} />
+        {hazard !== 'storm' && stormPanel}
 
         <div id="weather-panel" className="space-y-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 uppercase tracking-wider">

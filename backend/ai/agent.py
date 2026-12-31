@@ -200,10 +200,12 @@ If a tool fails or a source does not cover a place, say so instead of guessing.
                 "Are there active fires or satellite hotspots in California right now?",
                 "Where do Bellwether and the CAL FIRE FHSZ map disagree in this region?",
                 "How many structures are within 130 ft of 37.62, -122.43, and what is the FHSZ zone there?",
-                "Is there a Red Flag Warning in effect here?"
+                "Is there a Red Flag Warning in effect here?",
+                "Which rivers, tide stations and highways in California are flooding or closed right now?"
             ]
         else:
             return [
+                "Is it flooding or dangerous near 37.42, -121.97 right now (rain, rivers, roads, flood zone)?",
                 "How can I qualify for mandatory California insurance discounts?",
                 "What is the difference between Zone 0 (0-5ft) and Zone 1 defensible space?",
                 "What fire hazard zone is my area in, and has it burned before?",

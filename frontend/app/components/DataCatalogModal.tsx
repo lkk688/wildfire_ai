@@ -49,7 +49,7 @@ export default function DataCatalogModal({ isOpen, onClose, region = 'san_bruno'
             <button onClick={check} disabled={checking} className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 flex items-center gap-1.5 disabled:opacity-50">
               <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} /> Re-check
             </button>
-            <button onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:text-slate-100 hover:bg-slate-800"><X className="w-5 h-5" /></button>
+            <button onClick={onClose} aria-label="Close data sources" className="p-2 rounded-xl text-slate-400 hover:text-slate-100 hover:bg-slate-800"><X className="w-5 h-5" /></button>
           </div>
         </div>
 

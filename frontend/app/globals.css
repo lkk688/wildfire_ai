@@ -65,3 +65,10 @@
   width: 12px; height: 12px; border-radius: 9999px; background: #fff; border: 3px solid #0ea5e9;
 }
 .wx-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.6); }
+
+/* phones: keep the map attribution to one small scrollable strip; no scale bar (it showed through the location card) */
+@media (max-width: 767px) {
+  .leaflet-control-scale { display: none; }
+  .leaflet-top.leaflet-left { left: 92px; top: -2px; } /* basemap switcher: between the Layers button and the top tabs */
+  .leaflet-control-attribution { font-size: 8px; line-height: 1.25; max-height: 2.6em; overflow-y: auto; max-width: calc(100vw - 80px); }
+}

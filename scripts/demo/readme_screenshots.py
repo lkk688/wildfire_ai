@@ -34,6 +34,9 @@ async def main(base: str, out: Path, only: set):
 
         async def shot(name, el=None):
             path = out / f"ui_{name}.jpg"
+            if name.startswith("storm"):  # park the mouse on the sidebar so no map tooltip is open
+                await pg.mouse.move(150, 850)
+                await pg.wait_for_timeout(400)
             if el is None:
                 await pg.screenshot(path=str(path), type="jpeg", quality=84)
             else:
@@ -106,6 +109,63 @@ async def main(base: str, out: Path, only: set):
             await pg.wait_for_timeout(1500)
             await shot("data_cache_point", pg.locator("#local-data-point"))
 
+        async def search(page, text):
+            box = page.locator("#place-search input")
+            await box.fill(text)
+            await box.press("Enter")
+            await page.wait_for_timeout(2000)
+            pick = page.locator("#place-search button.text-left")
+            if await pick.count():  # several matches: take the first
+                await pick.first.click()
+            await page.wait_for_selector("text=Storm & flood around this point", timeout=60000)
+            try:
+                await page.wait_for_selector("#storm-point >> text=Checking rain", state="detached", timeout=60000)
+            except Exception:  # noqa: BLE001
+                pass
+            await page.wait_for_timeout(2500)
+
+        async def hide_hint(page):
+            if await page.locator("#map-hint button").count():
+                await page.locator("#map-hint button").click()
+                await page.wait_for_timeout(300)
+
+        if not only or "storm" in only:
+            # Storm & flood mode: rain since the storm began, NWS alerts, river and tide gauges, road closures, burn scars
+            await pg.goto(f"{base}/?hazard=storm&bw=none&guide=0")
+            await settle(15000)
+            await hide_hint(pg)
+            await shot("storm_map")
+            # Address search, then the hazards at that spot, with FEMA flood zones drawn (they show from zoom 12)
+            await pg.goto(f"{base}/?hazard=storm&layers=alerts,rain,gauges,roads,caltrans,tides,femaZones&bw=none&guide=0")
+            await settle(8000)
+            await hide_hint(pg)
+            await search(pg, "Alviso, San Jose")
+            await settle(5000)
+            await shot("storm_point")
+            # Post-fire debris-flow basins of the Eaton Fire burn scar (USGS), shaded by likelihood
+            await pg.goto(f"{base}/?hazard=storm&lat=34.205&lng=-118.10&z=12&layers=debris,alerts,rain&bw=none&guide=0")
+            await settle(12000)
+            await hide_hint(pg)
+            await shot("storm_debris")
+            # Phone layout: same storm view and point card on a 390-px-wide screen
+            mctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+            mp = await mctx.new_page()
+            mp.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+            await mp.goto(f"{base}/?hazard=storm&bw=none&guide=0")
+            try:
+                await mp.wait_for_load_state("networkidle", timeout=30000)
+            except Exception:  # noqa: BLE001
+                pass
+            await mp.wait_for_timeout(8000)
+            path = out / "ui_storm_phone_map.jpg"
+            await mp.screenshot(path=str(path), type="jpeg", quality=84)
+            print("wrote", path)
+            await search(mp, "Pescadero, California")
+            path = out / "ui_storm_phone_card.jpg"
+            await mp.screenshot(path=str(path), type="jpeg", quality=84)
+            print("wrote", path)
+            await mctx.close()
+
         if not only or "vlm" in only:
             # 5. VLM view: task explanation and scoreboard
             await pg.goto(f"{base}/?mode=vision&task=t3&case={T3_CASE}&guide=0")
@@ -137,6 +197,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="http://localhost:3000")
     ap.add_argument("--out", default=str(Path(__file__).resolve().parents[2] / "docs" / "assets"))
-    ap.add_argument("--only", default="", help="comma list: map,weather,sources,geo,vlm")
+    ap.add_argument("--only", default="", help="comma list: map,weather,sources,geo,storm,vlm")
     a = ap.parse_args()
     asyncio.run(main(a.base, Path(a.out), {x for x in a.only.split(",") if x}))

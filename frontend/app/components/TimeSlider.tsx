@@ -42,7 +42,7 @@ export default function TimeSlider({
 
   if (!range || h == null) {
     return (
-      <div id="time-slider" className="absolute bottom-4 left-16 right-[15.5rem] z-30 rounded-2xl bg-slate-950/90 border border-slate-700/80 backdrop-blur px-4 py-3 text-xs text-slate-400 flex items-center gap-2">
+      <div id="time-slider" className="hidden md:flex absolute bottom-4 left-16 right-[15.5rem] z-30 rounded-2xl bg-slate-950/90 border border-slate-700/80 backdrop-blur px-4 py-3 text-xs text-slate-400 items-center gap-2">
         {st.failed && !st.loading ? <CloudOff className="w-4 h-4 text-rose-400" /> : <Loader2 className="w-4 h-4 animate-spin" />}
         {st.failed && !st.loading ? `Weather data unavailable: ${st.error}` : 'Loading NOAA weather for this view…'}
       </div>
@@ -61,7 +61,7 @@ export default function TimeSlider({
   const val = (v: WxVar) => (s ? WX_VARS[v].fmt(s[v]) : '—');
 
   return (
-    <div id="time-slider" className="absolute bottom-4 left-16 right-[15.5rem] z-30 rounded-2xl bg-slate-950/90 border border-slate-700/80 shadow-2xl backdrop-blur px-4 pt-2.5 pb-2">
+    <div id="time-slider" className="hidden md:block absolute bottom-4 left-16 right-[15.5rem] z-30 rounded-2xl bg-slate-950/90 border border-slate-700/80 shadow-2xl backdrop-blur px-4 pt-2.5 pb-2">
       <div className="flex items-center gap-3">
         <button
           onClick={() => setPlaying(!playing)}

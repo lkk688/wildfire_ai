@@ -142,8 +142,8 @@ async def main():
 
         # ================================================================ intro
         await pg.goto(BASE + "/?guide=1", wait_until="domcontentloaded")
-        await card("How to use Wildfire AI", [
-            "A short guide to the two views: the <b>risk map</b> (live public data) and the <b>VLM evaluation</b> (AI models on real fires).",
+        await card("How to use Natural Hazards AI", [
+            "A short guide to the two views: the <b>risk map</b> (live wildfire, storm and flood data) and the <b>VLM evaluation</b> (AI models on real fires).",
             "Everything you will see is real data from the running app. Nothing is simulated.",
         ])
         await mark("intro")
@@ -158,7 +158,7 @@ async def main():
         await pg.wait_for_timeout(2500)
 
         # ================================================================ risk map
-        await cap("RISK MAP · STEP 1 OF 6", "Pick a region", "Three Bay Area communities at the edge of wildland")
+        await cap("RISK MAP · STEP 1 OF 7", "Pick a region", "Three Bay Area communities at the edge of wildland")
         await mark("map_region")
         await spot("select")
         await move_to(pg.locator("select").first)
@@ -167,7 +167,7 @@ async def main():
         await spot()
         await pg.wait_for_timeout(4500)
 
-        await cap("RISK MAP · STEP 2 OF 6", "Switch layers on and off", "The legend on the map explains every colour. Here: USDA burn probability and CAL FIRE hazard zones")
+        await cap("RISK MAP · STEP 2 OF 7", "Switch layers on and off", "The legend on the map explains every colour. Here: USDA burn probability and CAL FIRE hazard zones")
         await mark("map_layers")
         await click(pg.locator("div.grid-cols-3 > button", has_text="Off"))  # Bellwether off
         await pg.wait_for_timeout(600)
@@ -182,7 +182,7 @@ async def main():
         await click(pg.locator("label", has_text="Fire Hazard Severity Zones").locator("input"))
         await pg.wait_for_timeout(5500)
 
-        await cap("RISK MAP · STEP 3 OF 6", "Click any spot on the map", "You get everything the live sources know about it: weather, hazard, land cover, past fires, slope, buildings")
+        await cap("RISK MAP · STEP 3 OF 7", "Click any spot on the map", "You get everything the live sources know about it: weather, hazard, land cover, past fires, slope, buildings")
         await mark("map_click")
         await pg.mouse.move(1000, 560, steps=20)
         await pg.wait_for_timeout(500)
@@ -198,11 +198,11 @@ async def main():
         except Exception:  # noqa: BLE001
             pass
         await pg.wait_for_timeout(5000)
-        await click(pg.locator("button:has(svg.lucide-x)").first)
+        await click(card_loc.locator("button:has(svg.lucide-x)").first)
         await pg.wait_for_timeout(800)
 
         # ---------------------------------------------------------------- weather and time slider
-        await cap("RISK MAP · STEP 4 OF 6", "Weather: the past day and a 10-day forecast",
+        await cap("RISK MAP · STEP 4 OF 7", "Weather: the past day and a 10-day forecast",
                   "Pick a field in the Weather panel: NOAA HRRR, then the National Blend of Models to 10 days", lift=True)
         await mark("map_weather")
         for label in ("Annual burn probability", "Fire Hazard Severity Zones"):
@@ -219,7 +219,7 @@ async def main():
         await spot()
         await pg.wait_for_selector("#time-slider input[type=range]", timeout=60000)
 
-        await cap("RISK MAP · STEP 4 OF 6", "Drag the time slider", "Grey = the past 24 hours, blue = HRRR hourly forecast, violet = NBM to 10 days. The readout shows the values under the pointer", lift=True)
+        await cap("RISK MAP · STEP 4 OF 7", "Drag the time slider", "Grey = the past 24 hours, blue = HRRR hourly forecast, violet = NBM to 10 days. The readout shows the values under the pointer", lift=True)
         await spot("#time-slider")
         rng = pg.locator("#time-slider input[type=range]")
         bb = await rng.bounding_box()
@@ -237,12 +237,12 @@ async def main():
         await pg.mouse.move(820, 520, steps=25)
         await pg.wait_for_timeout(2500)
 
-        await cap("RISK MAP · STEP 4 OF 6", "Press play to watch the next two days", "Wind streaks and colours change hour by hour", lift=True)
+        await cap("RISK MAP · STEP 4 OF 7", "Press play to watch the next two days", "Wind streaks and colours change hour by hour", lift=True)
         await click(pg.locator("#time-slider button[aria-label=Play]"))
         await pg.wait_for_timeout(8000)
         await click(pg.locator("#time-slider button[aria-label=Pause]"))
 
-        await cap("RISK MAP · STEP 4 OF 6", "Fire weather and official alerts",
+        await cap("RISK MAP · STEP 4 OF 7", "Fire weather and official alerts",
                   "Fosberg index from temperature, humidity and wind; NWS watches and warnings (flood, wind, Red Flag) in effect at that hour", lift=True)
         await click(wx.locator("button", has_text="Fire wx"))
         await click(wx.locator("label", has_text="Watches & warnings").locator("input"))
@@ -254,20 +254,73 @@ async def main():
         await click(pg.locator("#time-slider button", has_text="Now"))
         await pg.wait_for_timeout(2000)
 
-        await cap("RISK MAP · STEP 5 OF 6", "Check where each number comes from", "Data sources & live status tests every source when it opens")
+        await cap("RISK MAP · STEP 5 OF 7", "Check where each number comes from", "Data sources & live status tests every source when it opens")
         await mark("map_sources")
         await click(pg.get_by_role("button", name="Data sources & live status"))
         await pg.wait_for_timeout(8000)
-        await click(pg.locator("button:has(svg.lucide-x)").first)
+        await click(pg.get_by_role("button", name="Close data sources"))
         await pg.wait_for_timeout(800)
 
-        await cap("RISK MAP · STEP 6 OF 6", "Ask the AI copilot", "It answers from the same live data and is told not to invent numbers")
+        # ---------------------------------------------------------------- storm and flood
+        await cap("RISK MAP · STEP 6 OF 7", "Storm & flood: switch the hazard",
+                  "One click swaps the layers: rain since the storm began, NWS alerts, river and tide gauges, road closures, burn scars")
+        await mark("map_storm")
+        await pg.locator("#hazard-switch").scroll_into_view_if_needed()
+        await spot("#hazard-switch")
+        await click(pg.locator("#hazard-switch button", has_text="Storm & flood"))
+        await pg.wait_for_timeout(1500)
+        await spot()
+        await pg.mouse.move(1150, 520, steps=25)
+        await pg.wait_for_timeout(5000)
+        await spot("#map-legend")
+        await pg.mouse.move(1300, 700, steps=20)
+        await pg.wait_for_timeout(4000)
+        await spot()
+
+        await cap("RISK MAP · STEP 6 OF 7", "Search an address to see the hazards there",
+                  "Rain fallen, alerts, FEMA flood zone, nearest river and tide gauges, road incidents and closures")
+        await mark("map_storm_search")
+        box = pg.locator("#place-search input")
+        await click(box)
+        await box.type("Alviso, San Jose", delay=45)
+        await box.press("Enter")
+        await pg.wait_for_timeout(1800)
+        pick = pg.locator("#place-search button.text-left")
+        if await pick.count():
+            await click(pick.first)
+        try:
+            await pg.wait_for_selector("#storm-point >> text=Checking rain", state="detached", timeout=60000)
+        except Exception:  # noqa: BLE001
+            pass
+        await pg.mouse.move(1500, 420, steps=25)
+        await pg.wait_for_timeout(7000)
+        await spot("#storm-point")
+        await pg.wait_for_timeout(5000)
+        await spot()
+        card_loc = pg.locator("text=Location summary").locator("xpath=ancestor::div[contains(@class,'overflow-y-auto')][1]")
+        await click(card_loc.locator("button:has(svg.lucide-x)").first)
+        await pg.wait_for_timeout(800)
+
+        await cap("RISK MAP · STEP 6 OF 7", "Burn scars can send debris flows in short, intense bursts",
+                  "USGS basin hazard for recent fires; outlined when the past-hour rain passed the threshold")
+        await mark("map_debris")
+        await pg.goto(BASE + "/?hazard=storm&lat=34.205&lng=-118.10&z=12&layers=debris,alerts,rain&bw=none&guide=0", wait_until="domcontentloaded")
+        try:
+            await pg.wait_for_load_state("networkidle", timeout=20000)
+        except Exception:  # noqa: BLE001
+            pass
+        await cap("RISK MAP · STEP 6 OF 7", "Burn scars can send debris flows in short, intense bursts",
+                  "Eaton Fire, 2025: USGS basin hazard; outlined when the past-hour rain passed the threshold")
+        await pg.mouse.move(1450, 640, steps=25)
+        await pg.wait_for_timeout(6500)
+
+        await cap("RISK MAP · STEP 7 OF 7", "Ask the AI copilot", "It answers from the same live data and is told not to invent numbers")
         await mark("map_copilot")
-        await click(pg.get_by_role("button", name="AI Wildfire Copilot").first)
+        await click(pg.get_by_role("button", name="AI Hazard Copilot").first)
         await pg.wait_for_timeout(1500)
         inp = pg.locator("form input").last
         await move_to(inp)
-        await inp.type("Is anything burning near Santa Cruz right now, and how dry are the fuels?", delay=28)
+        await inp.type("Is it flooding or dangerous near Alviso, San Jose right now?", delay=28)
         await pg.wait_for_timeout(500)
         await inp.press("Enter")
         try:
@@ -340,6 +393,7 @@ async def main():
             f"After a fire, AI sees the damage: AUROC up to {t3_best:.2f}; small models fine-tuned on past fires reach "
             f"{min(lora):.2f}–{max(lora):.2f}.",
             f"Before a fire, aerial photos say little about which home will burn: {t2_lo:.0%}–{t2_hi:.0%} of pairs right, against 50% for a coin flip.",
+            "The map also covers storm and flood hazards across California, on desktop and phone.",
             "Run it yourself: see “Running the demo” in the README.",
         ])
         await mark("outro")

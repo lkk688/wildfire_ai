@@ -3,11 +3,13 @@
 import LocalDataAtPoint from './LocalDataAtPoint';
 import StormAtPoint from './StormAtPoint';
 import React, { useState } from 'react';
-import { Home, Flame, X, Wind, Shield, TreePine, History, Droplet, Mountain, Loader2, AlertTriangle, Layers } from 'lucide-react';
+import { Home, Flame, CloudRain, X, Wind, Shield, TreePine, History, Droplet, Mountain, Loader2, AlertTriangle, Layers } from 'lucide-react';
 
 interface CorridorMetricsCardProps {
   data: any;
   onClose: () => void;
+  storm?: boolean;
+  showPartner?: boolean; // the partner (Bellwether) row only while that layer is on
 }
 
 const pct = (v: number | null | undefined, d = 3) => (v === null || v === undefined ? '—' : `${(v * 100).toFixed(d)}%`);
@@ -22,7 +24,7 @@ function Row({ icon, title, children, source }: { icon: React.ReactNode; title: 
   );
 }
 
-export default function CorridorMetricsCard({ data, onClose }: CorridorMetricsCardProps) {
+export default function CorridorMetricsCard({ data, onClose, storm = false, showPartner = true }: CorridorMetricsCardProps) {
   // Replacement cost is an explicit user assumption (no parcel or assessor data is available).
   const [costPerSqft, setCostPerSqft] = useState<string>('');
   if (!data) return null;
@@ -37,10 +39,12 @@ export default function CorridorMetricsCard({ data, onClose }: CorridorMetricsCa
   const cost = parseFloat(costPerSqft);
 
   return (
-    <div className="absolute top-5 right-5 w-[430px] max-h-[88vh] overflow-y-auto glass-panel rounded-2xl p-5 shadow-2xl z-30 border border-slate-700/80 space-y-2.5">
+    <div className="absolute left-2 right-2 bottom-[76px] max-h-[58vh] md:left-auto md:bottom-auto md:top-5 md:right-5 md:w-[430px] md:max-h-[88vh] overflow-y-auto glass-panel rounded-2xl p-5 shadow-2xl z-30 border border-slate-700/80 space-y-2.5">
       <div className="flex items-center justify-between pb-2 border-b border-slate-800">
         <div className="flex items-center gap-2">
-          <div className="p-2 rounded-lg bg-orange-500/20 text-orange-400 border border-orange-500/30"><Flame className="w-5 h-5" /></div>
+          {storm
+            ? <div className="p-2 rounded-lg bg-sky-500/20 text-sky-400 border border-sky-500/30"><CloudRain className="w-5 h-5" /></div>
+            : <div className="p-2 rounded-lg bg-orange-500/20 text-orange-400 border border-orange-500/30"><Flame className="w-5 h-5" /></div>}
           <div>
             <h3 className="font-bold text-sm text-slate-100">Location summary</h3>
             <p className="text-xs text-slate-400 font-mono">
@@ -82,8 +86,8 @@ export default function CorridorMetricsCard({ data, onClose }: CorridorMetricsCa
             ) : 'Unavailable'}
           </Row>
 
-          <div className="grid grid-cols-2 gap-2">
-            <Row icon={<Layers className="w-3.5 h-3.5 text-orange-400" />} title="Bellwether" source="Partner GeoTIFF, 2026-04 release">
+          <div className={`grid gap-2 ${showPartner ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {showPartner && <Row icon={<Layers className="w-3.5 h-3.5 text-orange-400" />} title="Bellwether" source="Partner GeoTIFF, 2026-04 release">
               {bw ? (
                 <>
                   1-yr <b>{pct(bw.prob_1yr)}</b> · 5-yr <b>{pct(bw.prob_5yr, 2)}</b>
@@ -92,7 +96,7 @@ export default function CorridorMetricsCard({ data, onClose }: CorridorMetricsCa
               ) : (
                 <span className="text-slate-500">No value here (outside the shared raster or masked)</span>
               )}
-            </Row>
+            </Row>}
             <Row icon={<Shield className="w-3.5 h-3.5 text-red-400" />} title="CAL FIRE FHSZ" source={data.fhsz?.responsibility_area ? `CAL FIRE, ${data.fhsz.responsibility_area}` : 'CAL FIRE SRA 2023 / LRA 2025'}>
               {data.fhsz ? <b>{data.fhsz.zone}</b> : <span className="text-slate-500">{err('fhsz') || 'Unavailable'}</span>}
             </Row>

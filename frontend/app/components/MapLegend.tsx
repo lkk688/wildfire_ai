@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, ListTree } from 'lucide-react';
 import type { LayerToggles } from './MapView';
 import { LAYER_LEGENDS, LEGEND_ORDER, Swatch, bellwetherLegend } from '../lib/legend';
@@ -25,7 +25,11 @@ function Mark({ s }: { s: Swatch }) {
 
 // Legend for the layers that are currently switched on (colours match what the map draws).
 export default function MapLegend({ activeLayer, layers, layerStatus, wxField, geoLayers = [] }: { activeLayer: '1yr' | '5yr' | 'none'; layers: LayerToggles; layerStatus: Record<string, LayerState>; wxField: WxVar | 'none'; geoLayers?: string[] }) {
+  // collapsed at first on phones, where it would cover most of the map
   const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (window.innerWidth < 768) setOpen(false); // eslint-disable-line react-hooks/set-state-in-effect
+  }, []);
   const { layers: cat } = useGeoCatalog();
   const geoItems = [...geoLayers].reverse().map((id) => cat.find((l) => l.id === id)).filter((l) => l && l.legend) as NonNullable<ReturnType<typeof cat.find>>[];
   const items = [
@@ -35,7 +39,7 @@ export default function MapLegend({ activeLayer, layers, layerStatus, wxField, g
       .filter((it) => it.swatches.length > 0),
   ];
   return (
-    <div id="map-legend" className="absolute left-3 top-[72px] z-[500] w-64 max-h-[calc(100%-200px)] overflow-y-auto rounded-xl bg-slate-950/90 border border-slate-700/80 shadow-2xl backdrop-blur">
+    <div id="map-legend" className="absolute left-2 md:left-3 top-[104px] md:top-[120px] z-[500] w-56 md:w-64 max-h-[calc(100%-230px)] overflow-y-auto rounded-xl bg-slate-950/90 border border-slate-700/80 shadow-2xl backdrop-blur">
       <button onClick={() => setOpen(!open)} className="w-full flex items-center justify-between px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-200 cursor-pointer">
         <span className="flex items-center gap-1.5"><ListTree className="w-3.5 h-3.5 text-orange-400" /> What the colours mean</span>
         {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
