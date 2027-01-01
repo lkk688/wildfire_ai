@@ -16,6 +16,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
@@ -28,6 +29,12 @@ from backend.service import contract as C
 from backend.service import tools as _tools  # noqa: F401  (registers the tools)
 
 log = logging.getLogger("hazard.service")
+if not log.handlers:   # uvicorn does not configure this logger: without this, info lines are dropped
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s hazard.service %(message)s"))
+    log.addHandler(_h)
+    log.setLevel(logging.INFO)
+    log.propagate = False
 router = APIRouter(prefix="/service/v1")
 
 HEAVY_LIMIT = 2                 # heavy tools running at once
@@ -81,7 +88,8 @@ def _run(t: C.Tool, args: Dict[str, Any]) -> Dict[str, Any]:
         out["brief"] = C.clean(r.brief)
     if r.notes:
         out["notes"] = r.notes
-    text = json.dumps(out, default=str)
+    # NaN and infinity become null; allow_nan=False makes anything left fail here, inside the executor
+    text = json.dumps(C.finite(out), default=str, allow_nan=False)
     if C.PARTNER_RE.search(text):
         log.error("tool %s: result mentions partner data; refused", t.name)
         raise C.ToolError("internal", "The tool failed. The problem has been logged.")
@@ -93,10 +101,18 @@ def _run(t: C.Tool, args: Dict[str, Any]) -> Dict[str, Any]:
 
 @router.post("/tools/{name}")
 async def run_tool(name: str, request: Request):
+    t0 = time.monotonic()
+    rid = request.headers.get("x-request-id", "-")[:64]
+    resp = await _handle(name, request)
+    log.info("tool=%s status=%s ms=%d request_id=%s", name if name in C.REGISTRY else "?", resp.status_code,
+             (time.monotonic() - t0) * 1000, re.sub(r"[^A-Za-z0-9._:-]", "_", rid))
+    return resp
+
+
+async def _handle(name: str, request: Request) -> JSONResponse:
     denied = _auth(request)
     if denied:
         return denied
-    rid = request.headers.get("x-request-id", "-")[:64]
     t = C.REGISTRY.get(name)
     if t is None:
         return _error("unknown_tool", f"There is no tool named '{name[:40]}'.")
@@ -107,16 +123,11 @@ async def run_tool(name: str, request: Request):
         body = json.loads(raw) if raw.strip() else {}
     except ValueError:
         return _error("invalid_input", "The request body must be a JSON object of parameters.")
-    t0 = time.monotonic()
-    status = 200
     try:
         args = C.check_input(t, body)
         return await _execute(t, args)
     except C.ToolError as e:
-        status = e.status
         return _error(e.code, e.message, e.status, e.retry_after)
-    finally:
-        log.info("tool=%s status=%s ms=%d request_id=%s", name, status, (time.monotonic() - t0) * 1000, rid)
 
 
 async def _execute(t: C.Tool, args: Dict[str, Any]) -> JSONResponse:

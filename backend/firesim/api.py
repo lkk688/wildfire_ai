@@ -11,10 +11,16 @@ from . import landscape as L
 from .spread import Grid, Weather, behaviour
 
 
+class NoWeatherRecord(ValueError):
+    """The gridMET cell at the point has no fire-weather days (for example over water)."""
+
+
 def default_weather(lon, lat):
     """Fire-weather-day conditions at the point from gridMET 2000-2025: 90th-percentile wind speed from the most
     common direction, 10th-percentile minimum humidity and 100-h moisture."""
     d = L.fire_weather_days(lon, lat)
+    if d.empty:
+        raise NoWeatherRecord("There is no gridMET fire-weather record at this point (for example over water).")
     sector = ((d["th"] + 22.5) // 45 % 8).astype(int)
     mode = int(sector.mode()[0])
     return dict(wind_ms=float(np.percentile(d["vs"], 90)), wind_from_deg=mode * 45.0,

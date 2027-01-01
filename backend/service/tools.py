@@ -527,10 +527,13 @@ def fire_weather_history(a):
               "hourly[] (hours, area_ha); data also has isochrones (GeoJSON perimeter per hour).",
       cost="heavy", timeout_s=90)
 def fire_spread(a):
-    from backend.firesim.api import simulate
+    from backend.firesim import api as fa
     in_california(a["lat"], a["lng"])
     kw = {k: float(a[k]) for k in ("hours", "wind_ms", "wind_from_deg", "rh_min", "fm100") if a.get(k) is not None}
-    r = upstream("A fuel or weather data source", simulate, float(a["lat"]), float(a["lng"]), **kw)
+    try:
+        r = upstream("A fuel or weather data source", fa.simulate, float(a["lat"]), float(a["lng"]), **kw)
+    except fa.NoWeatherRecord as e:
+        raise ToolError("no_result", f"No fire could be simulated here: {e}") from e
     if not r.get("success"):
         raise ToolError("no_result", f"No fire could be simulated here: {plain(r.get('error'))}")
     r = {k: v for k, v in r.items() if k != "success"}

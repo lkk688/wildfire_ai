@@ -6,6 +6,7 @@ Run: python -m pytest tests/ -q
 """
 
 import json
+import logging
 import re
 import threading
 import time
@@ -15,10 +16,15 @@ import requests
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+import pandas as pd
+
 from backend import live_sources as live
+import backend.firesim.api as FA
 from backend.service import contract as C
 from backend.service import tools as T
 from backend.service.router import router
+
+REAL_SIMULATE = FA.simulate
 
 TOKEN = "test-token-0123456789abcdef"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -416,3 +422,45 @@ def test_main_app_serves_the_service_without_site_limits(monkeypatch):
     assert c.get("/service/v1/health").json()["status"] == "ok"
     for _ in range(3):
         assert c.get("/service/v1/manifest", headers=AUTH).status_code == 200
+
+
+# ---------------------------------------------------------------------------------------------- review fixes
+def test_fire_spread_over_water_is_422(client, monkeypatch):
+    """A point with no gridMET record (the sea off San Francisco) is no_result, not a 500 from the simulator."""
+    install_fakes(monkeypatch)
+    monkeypatch.setattr(FA, "simulate", REAL_SIMULATE)
+    monkeypatch.setattr(FA.L, "fire_weather_days", lambda lon, lat, pct=90: pd.DataFrame())
+    r = post(client, "fire_spread", {"lat": 37.70, "lng": -122.70, "hours": 1})
+    assert r.status_code == 422, r.text
+    assert r.json()["error"]["code"] == "no_result" and "water" in r.json()["error"]["message"]
+
+
+def test_nan_and_infinity_become_null(client, monkeypatch):
+    install_fakes(monkeypatch)
+    real = C.REGISTRY["home_hardening"].fn
+    monkeypatch.setattr(C.REGISTRY["home_hardening"], "fn", lambda a: C.ToolResult(
+        {"a": float("nan"), "b": [1.5, float("inf"), -float("inf")], "c": {"d": float("nan")}, "n": 3},
+        real(a).sources))
+    r = post(client, "home_hardening", {})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/json"), r.text
+    assert r.json()["data"] == {"a": None, "b": [1.5, None, None], "c": {"d": None}, "n": 3}
+
+
+def test_each_call_is_logged(client, monkeypatch):
+    install_fakes(monkeypatch)
+    lg = logging.getLogger("hazard.service")
+    assert lg.isEnabledFor(logging.INFO) and lg.handlers      # on without any logging setup by the server
+    seen = []
+
+    class Keep(logging.Handler):
+        def emit(self, rec):
+            seen.append(rec.getMessage())
+    h = Keep()
+    lg.addHandler(h)
+    try:
+        post(client, "home_hardening", {}, headers={**AUTH, "X-Request-Id": "req-123"})
+        post(client, "home_hardening", {}, headers={"Authorization": "Bearer wrong", "X-Request-Id": "req\n456"})
+    finally:
+        lg.removeHandler(h)
+    assert re.fullmatch(r"tool=home_hardening status=200 ms=\d+ request_id=req-123", seen[0]), seen
+    assert re.fullmatch(r"tool=home_hardening status=401 ms=\d+ request_id=req_456", seen[1]), seen

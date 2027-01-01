@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import numbers
 import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
@@ -184,6 +185,18 @@ def clean(x: Any) -> Any:
         return out
     if isinstance(x, list):
         return [clean(v) for v in x]
+    return x
+
+
+def finite(x: Any) -> Any:
+    """NaN and infinity become None (JSON has no such numbers); dicts and lists are walked."""
+    if isinstance(x, dict):
+        return {k: finite(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [finite(v) for v in x]
+    if isinstance(x, numbers.Real) and not isinstance(x, (bool, int)):
+        f = float(x)
+        return f if math.isfinite(f) else None
     return x
 
 
