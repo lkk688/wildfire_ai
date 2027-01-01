@@ -91,7 +91,17 @@ def _iso(ts: float) -> str:
 
 
 def _get(url: str, params: Optional[dict] = None, timeout: int = 45, **kw) -> requests.Response:
-    r = requests.get(url, params=params, headers={**HEADERS, **kw.pop("headers", {})}, timeout=timeout, **kw)
+    """GET with one quick retry when the server drops the connection (seen from api.weather.gov); a timeout is not
+    retried, so a slow source never waits twice."""
+    headers = {**HEADERS, **kw.pop("headers", {})}
+    for attempt in range(2):
+        try:
+            r = requests.get(url, params=params, headers=headers, timeout=timeout, **kw)
+            break
+        except requests.ConnectionError as e:
+            if attempt == 1 or isinstance(e, requests.Timeout):
+                raise
+            time.sleep(0.3)
     r.raise_for_status()
     return r
 

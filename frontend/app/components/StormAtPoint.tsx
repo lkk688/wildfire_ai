@@ -16,6 +16,14 @@ const CAT: Record<string, { label: string; color: string }> = {
 };
 const when = (v?: string | null) =>
   v ? new Date(v).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
+// A source that did not answer: a plain sentence for the reader, the technical error on hover.
+function Unavailable({ err }: { err: string }) {
+  return (
+    <span title={err} className="text-slate-400">
+      Not available right now (the source did not answer). Try again in a minute.
+    </span>
+  );
+}
 const inch = (v: number | null | undefined) => (v == null ? '—' : `${v.toFixed(2)} in`);
 const ft = (v: number | null | undefined) => (v == null ? '—' : `${v.toFixed(1)} ft`);
 const HAZ: Record<string, string> = { High: '#f87171', Moderate: '#fb923c', Low: '#facc15' };
@@ -91,7 +99,7 @@ export default function StormAtPoint({ lat, lng }: { lat: number; lng: number })
             </div>
           ))
         ) : (
-          <div className="text-slate-400">{d.alerts_error ? `Unavailable (${d.alerts_error})` : 'None'}</div>
+          <div className="text-slate-400">{d.alerts_error ? <Unavailable err={d.alerts_error} /> : 'None'}</div>
         )}
       </div>
 
@@ -129,7 +137,7 @@ export default function StormAtPoint({ lat, lng }: { lat: number; lng: number })
             {fema.base_flood_elevation_ft != null ? ` (base flood elevation ${fema.base_flood_elevation_ft} ft)` : ''}
           </div>
         ) : (
-          <div className="text-slate-400">{d.fema_error ? `Unavailable (${d.fema_error})` : '—'}</div>
+          <div className="text-slate-400">{d.fema_error ? <Unavailable err={d.fema_error} /> : '—'}</div>
         )}
       </div>
 
@@ -144,7 +152,7 @@ export default function StormAtPoint({ lat, lng }: { lat: number; lng: number })
           ))
         ) : (
           <div className="text-slate-400">
-            {d.gauges_error ? `Unavailable (${d.gauges_error})` : `No gauge within ${3 * d.radius_km} km at or near flood stage.`}
+            {d.gauges_error ? <Unavailable err={d.gauges_error} /> : `No gauge within ${3 * d.radius_km} km at or near flood stage.`}
             {nearest.length > 0 && !d.gauges_error && (
               <span> Nearest: {nearest.slice(0, 2).map((g) => `${g.name} (${g.km} km, ${CAT[g.worst_category]?.label})`).join('; ')}.</span>
             )}
@@ -165,7 +173,7 @@ export default function StormAtPoint({ lat, lng }: { lat: number; lng: number })
             ))}
           </>
         ) : (
-          <div className="text-slate-400">{d.roads_error ? `Unavailable (${d.roads_error})` : 'None reported.'}</div>
+          <div className="text-slate-400">{d.roads_error ? <Unavailable err={d.roads_error} /> : 'None reported.'}</div>
         )}
       </div>
       {tides.length > 0 && (
@@ -200,7 +208,7 @@ export default function StormAtPoint({ lat, lng }: { lat: number; lng: number })
             </div>
           ))
         ) : (
-          <div className="text-slate-400">{d.caltrans_error ? `Unavailable (${d.caltrans_error})` : 'None in effect.'}</div>
+          <div className="text-slate-400">{d.caltrans_error ? <Unavailable err={d.caltrans_error} /> : 'None in effect.'}</div>
         )}
       </div>
       <div className="text-[9px] text-slate-500 leading-snug">
