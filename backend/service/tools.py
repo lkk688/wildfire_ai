@@ -1,5 +1,5 @@
 """
-The hazard tools offered to forgengi (lab service contract v1). Each tool is one stateless, read-only call that uses
+The hazard tools offered under /service/v1. Each tool is one stateless, read-only call that uses
 the same sources as the public map. Partner data and the vision and copilot modules are not offered here.
 """
 

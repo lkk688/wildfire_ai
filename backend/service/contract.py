@@ -1,10 +1,10 @@
 """
-Lab service contract v1: tool registry, input checking, results and errors.
+Service API v1: tool registry, input checking, results and errors.
 
 Each tool is registered once with @tool; the manifest (/service/v1/manifest) and the executor (/service/v1/tools/{name})
-both read the same registry. Input schemas use the flat subset the contract allows (number, integer, string, boolean,
-arrays of string or number; enum, minimum, maximum, default, minItems, maxItems; no extra parameters), so that
-forgengi can generate command-line options from them.
+both read the same registry. Input schemas use a flat subset of JSON Schema (number, integer, string, boolean,
+arrays of string or number; enum, minimum, maximum, default, minItems, maxItems; no extra parameters), so that a
+client can generate command-line options from them.
 """
 
 from __future__ import annotations

@@ -1,5 +1,5 @@
 """
-Tests for /service/v1 (lab service contract v1, docs in the forgengi repo: docs/lab_services.md, section 3).
+Tests for the /service/v1 service API.
 
 All outside sources are fakes; real network access is blocked, so a missing fake fails instead of calling a website.
 Run: python -m pytest tests/ -q

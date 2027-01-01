@@ -1,13 +1,13 @@
 """
-/service/v1: the tools for forgengi (lab service contract v1).
+/service/v1: the hazard tools as a token-protected service API.
 
 - GET  /service/v1/health          no token; {"status": "ok", "version": ...}
 - GET  /service/v1/manifest        token; the tool list
 - POST /service/v1/tools/{name}    token; run one tool, the body is its parameters
 
 The token comes only from LAB_SERVICE_TOKEN. Without it, the token-protected routes answer 503 (never open).
-These routes are for the forgengi gateway over Tailscale: the public site does not forward /service/, and the
-per-IP limits of the public /api/* do not apply here (the gateway limits per user).
+These routes are not for the public: the public site does not forward /service/, and the per-IP limits of the
+public /api/* do not apply here (the caller limits its own users).
 """
 
 from __future__ import annotations
