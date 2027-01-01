@@ -66,6 +66,10 @@ app.add_middleware(GZipMiddleware, minimum_size=2000)  # forecast tiles and GeoJ
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
+# Tools for the forgengi gateway (/service/v1, token from LAB_SERVICE_TOKEN); separate from the web map's /api/*
+from backend.service.router import router as service_router  # noqa: E402
+app.include_router(service_router)
+
 gis_service = GISDataService()
 ai_agent = WildfireAIAgent(gis_service=gis_service)
 

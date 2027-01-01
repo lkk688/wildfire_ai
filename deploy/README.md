@@ -109,3 +109,18 @@ everything else 1500 a minute. Over a limit the API answers 429 with `Retry-Afte
 
 A free Cloudflare proxy in front adds caching of map tiles and protection from floods of requests; uncomment the
 `trusted_proxies` block in the Caddyfile so the limits still see the visitor's IP.
+
+## Tools for forgengi (`/service/v1`)
+
+The backend also offers its tools to the forgengi gateway under `/service/v1` (lab service contract v1):
+`GET /service/v1/health` (no token), `GET /service/v1/manifest` and `POST /service/v1/tools/{name}` (token). The
+tools are registered in `backend/service/tools.py`; the manifest and the executor both read that one registry.
+Partner data is never part of the manifest or of any result, whatever `HAZARDMAP_MODULES` says.
+
+- Set `LAB_SERVICE_TOKEN` in the server's environment file (the owner generates it, e.g. `openssl rand -hex 32`,
+  and puts the same value in forgengi's environment). Without it the token routes answer 503.
+- `/service/` is for the gateway over Tailscale only. The public web server forwards `/api/` and `/static/`, not
+  `/service/`. Public check: `https://hazardmap.forgengi.org/service/v1/manifest` must answer 404.
+- The per-IP limits above apply to the public `/api/*` only; the gateway limits per user. Heavy tools
+  (`fire_spread`) run at most 2 at a time here; a third call gets 429 with `Retry-After`.
+- Tests: `python -m pytest tests/ -q` (needs `pytest` and `httpx`; outside sources are faked, no network).
