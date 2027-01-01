@@ -154,7 +154,7 @@ export const LAYER_LEGENDS: Record<string, LegendItem> = {
   },
   tides: {
     id: 'tides',
-    title: 'Tide stations: coastal flooding (now or next 48 h)',
+    title: 'Tide stations: coastal flooding (now or next 48\u00a0h)',
     note: 'High tide + current surge vs NWS flood levels',
     swatches: [
       { label: 'Major', color: '#b5179e' },
@@ -190,7 +190,7 @@ export const LAYER_LEGENDS: Record<string, LegendItem> = {
   alerts: {
     id: 'alerts',
     title: 'NWS watches, warnings, advisories',
-    note: 'In effect at the slider hour',
+    note: 'In effect at the slider hour. Warnings are shaded; watches and advisories have a dashed outline.',
     swatches: [],
   },
   slope: {

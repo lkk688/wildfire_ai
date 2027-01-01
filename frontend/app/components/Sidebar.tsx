@@ -13,6 +13,7 @@ import { LayerState, REGIONS, getJSON } from '../lib/api';
 import { WX_ORDER, WX_VARS, WxVar } from '../lib/weatherVars';
 import DataLayersPanel from './DataLayersPanel';
 import { MODULES, PUBLIC_SITE } from '../lib/modules';
+import { localTime } from '../lib/time';
 
 interface SidebarProps {
   activeLayer: '1yr' | '5yr' | 'none';
@@ -53,6 +54,10 @@ const LAYERS: Array<{ id: keyof LayerToggles; title: string; source: string; ico
   { id: 'buildings', title: 'Building footprints', source: 'Microsoft US Building Footprints', icon: <Home className="w-4 h-4" />, tone: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' },
 ];
 
+// On the public site each dataset is listed once: burn probability and slope come from the statewide layers below
+// (California data), while hazard zones and buildings stay here, where they are switched on by default.
+const SHOWN_LAYERS = PUBLIC_SITE ? LAYERS.filter((l) => l.id !== 'wrc' && l.id !== 'slope') : LAYERS;
+
 // Classes drawn by backend/live_sources.py (wrc_bp_overlay); below 0.05 %/yr is left clear.
 const WRC_LEGEND: Array<[string, string]> = [
   ['0.05–0.2 %/yr', '#BFDBFE'], ['0.2–0.5', '#60A5FA'], ['0.5–1', '#2563EB'], ['≥1 %/yr', '#1E3A8A'],
@@ -72,9 +77,6 @@ function StatusLine({ s }: { s?: LayerState }) {
     </div>
   );
 }
-
-const localTime = (v?: string | null) =>
-  v ? new Date(v).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
 
 function Conditions({ region, layers, setLayers }: { region: string; layers: LayerToggles; setLayers: SidebarProps['setLayers'] }) {
   const [w, setW] = useState<any>(null);
@@ -351,7 +353,7 @@ export default function Sidebar({
 
         <div className="space-y-2">
           <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Live layers</div>
-          {LAYERS.map((l) => (
+          {SHOWN_LAYERS.map((l) => (
             <label key={l.id} className="block p-2.5 rounded-xl bg-slate-900/50 border border-slate-800 cursor-pointer hover:border-slate-700">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">

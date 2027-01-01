@@ -36,7 +36,8 @@ const MapView = dynamic(() => import('./components/MapView'), {
 
 // Layer sets for the hazard switch at the top of the sidebar
 const FIRE_LAYERS: LayerToggles = {
-  perimeters: true, hotspots: true, fuel: true, slope: false, buildings: true, ndvi: false, fhsz: false, wrc: false,
+  // Without the partner layer, CAL FIRE hazard zones are the fire layer people see first.
+  perimeters: true, hotspots: true, fuel: true, slope: false, buildings: true, ndvi: false, fhsz: !MODULES.partner, wrc: false,
   wind: true, alerts: true, rain: false, gauges: true, roads: true, caltrans: true, tides: true, femaZones: false, debris: false,
 };
 const STORM_LAYERS: LayerToggles = {
@@ -157,6 +158,8 @@ export default function Home() {
     <main className="flex w-screen h-screen overflow-hidden bg-slate-950 relative">
       {/* Floating Application Mode Switcher (Global Top Navigation) */}
       <div className="absolute top-2 md:top-4 right-2 md:right-auto md:left-1/2 md:-translate-x-1/2 z-40 bg-slate-900/90 backdrop-blur-xl border border-slate-700/80 p-1 rounded-2xl shadow-2xl flex items-center gap-1">
+        {/* With a single view there is nothing to switch to, so the tab only shows next to the vision tab */}
+        {MODULES.vision && (
         <button
           id="nav-btn-map"
           onClick={() => setAppMode('map')}
@@ -170,6 +173,7 @@ export default function Home() {
           <span className="hidden md:inline">Risk Map (live data)</span>
           <span className="md:hidden">Map</span>
         </button>
+        )}
 
         {MODULES.vision && (
         <button

@@ -3,6 +3,7 @@
 import LocalDataAtPoint from './LocalDataAtPoint';
 import StormAtPoint from './StormAtPoint';
 import React, { useState } from 'react';
+import { localTime } from '../lib/time';
 import { Home, Flame, CloudRain, X, Wind, Shield, TreePine, History, Droplet, Mountain, Loader2, AlertTriangle, Layers } from 'lucide-react';
 
 interface CorridorMetricsCardProps {
@@ -73,7 +74,7 @@ export default function CorridorMetricsCard({ data, onClose, storm = false, show
 
       {!data.loading && !data.error && (
         <>
-          <Row icon={<Wind className="w-3.5 h-3.5 text-blue-400" />} title="Weather now" source={w ? `${w.source}, valid ${w.valid_time_utc}` : err('live_weather')}>
+          <Row icon={<Wind className="w-3.5 h-3.5 text-blue-400" />} title="Weather now" source={w ? `${w.model_run_utc ? `NOAA HRRR 3 km, run of ${localTime(w.model_run_utc)}, from NOAA open data` : w.source}, valid ${localTime(w.valid_time_utc)}` : err('live_weather')}>
             {w ? (
               <>
                 {w.temperature_f}°F · RH {w.relative_humidity_pct}% · wind {w.wind_direction_cardinal} {w.wind_speed_mph} mph (gust {w.wind_gust_mph})

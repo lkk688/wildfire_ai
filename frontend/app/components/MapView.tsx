@@ -464,7 +464,12 @@ export default function MapView({
       })
       .sort((x: any, y: any) => rank(x.properties) - rank(y.properties)); // warnings drawn on top
     const group = L.geoJSON({ type: 'FeatureCollection', features: live } as any, {
-        style: (f) => ({ color: f?.properties?.color, weight: 2, fillColor: f?.properties?.color, fillOpacity: 0.12 }),
+        // NWS colours are kept, but only warnings are shaded: watches and advisories often stack several deep over the
+        // same zones, and their (often green) fill made whole regions look tinted, like the 'no flooding' green.
+        style: (f) => {
+          const warn = /Warning/.test(f?.properties?.event || '');
+          return { color: f?.properties?.color, weight: warn ? 2 : 1.5, dashArray: warn ? undefined : '6 4', fillColor: f?.properties?.color, fillOpacity: warn ? 0.12 : 0.02 };
+        },
         onEachFeature: (f, l) =>
           l.bindTooltip(
             `<div class="text-xs" style="width:300px;white-space:normal"><b>${esc(f.properties.event)}</b> <span style="opacity:.7">(${esc(f.properties.severity)})</span><br/>` +

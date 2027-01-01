@@ -51,7 +51,7 @@ export default function GuideModal({ open, onClose, onGo }: { open: boolean; onC
 
   return (
     <div id="guide-modal" className="fixed inset-0 z-[3000] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
-      <div className="w-full max-w-5xl max-h-[92vh] overflow-y-auto rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-6" onClick={(e) => e.stopPropagation()}>
+      <div className={`w-full ${MODULES.vision ? 'max-w-5xl' : 'max-w-2xl'} max-h-[92vh] overflow-y-auto rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-6`} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <div>
             {MODULES.vision ? (
@@ -84,29 +84,35 @@ export default function GuideModal({ open, onClose, onGo }: { open: boolean; onC
               <div className="p-2 rounded-xl bg-orange-500/20 text-orange-400 border border-orange-500/30"><Map className="w-5 h-5" /></div>
               <div>
                 <h3 className="font-bold text-white">Risk map (live data)</h3>
-                <p className="text-xs text-orange-200/80">Where could fire spread, where is it flooding, and what are conditions right now?</p>
+                <p className="text-xs text-orange-200/80">Where is wildfire hazard high, where is it flooding, and what are conditions right now?</p>
               </div>
             </div>
             <p className="text-[13px] text-slate-300 mt-3">
               Wildfire, storm and flood hazards across California from live public data, with three Bay Area communities as pilot regions.
             </p>
             <ol className="mt-3 space-y-2">
-              <Step n={1} icon={<MapPin className="w-3.5 h-3.5" />}>Pick a <b>region</b> in the left panel.</Step>
+              <Step n={1} icon={<MapPin className="w-3.5 h-3.5" />}>
+                <span className="hidden md:inline">Pick a <b>region</b> in the left panel.</span>
+                <span className="md:hidden">Tap <b>Layers</b> (top left) to pick a <b>region</b> and switch layers.</span>
+              </Step>
               <Step n={2} icon={<Layers className="w-3.5 h-3.5" />}>
                 Turn <b>layers</b> on and off: fire hazard and active fires, storm and flood (rain, rivers, coast, road closures, burn-scar debris flows), wind. The <b>legend</b> on the map explains every colour.
               </Step>
-              <Step n={3} icon={<MousePointerClick className="w-3.5 h-3.5" />}><b>Click any spot</b> on the map to see everything known about it.</Step>
+              <Step n={3} icon={<MousePointerClick className="w-3.5 h-3.5" />}><b>Click or tap any spot</b> on the map to see everything known about it.</Step>
               {MODULES.copilot && (
                 <Step n={4} icon={<Bot className="w-3.5 h-3.5" />}>Ask the <b>AI copilot</b> (bottom right); it answers from the same live data.</Step>
               )}
             </ol>
             <div className="flex-1" />
+            {/* phones: the buttons stay in view at the bottom of the guide instead of below the fold */}
+            <div className="sticky -bottom-6 -mx-5 px-5 pt-1 pb-6 bg-slate-900 md:static md:mx-0 md:px-0 md:pt-0 md:pb-0 md:bg-transparent">
             <button id="guide-go-map" onClick={() => onGo('map')} className="mt-4 w-full py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-rose-600 text-white text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer">
               Open the risk map <ChevronRight className="w-4 h-4" />
             </button>
             <button id="guide-go-storm" onClick={() => onGo('storm')} className="mt-2 w-full py-2 rounded-xl border border-sky-500/50 bg-sky-500/10 text-sky-200 text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-sky-500/20">
               Storm &amp; flood now: rain, rivers, coast, roads <ChevronRight className="w-4 h-4" />
             </button>
+            </div>
           </section>
 
           {MODULES.vision && (

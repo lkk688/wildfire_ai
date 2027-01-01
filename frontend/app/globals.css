@@ -15,6 +15,26 @@
   background-color: #0b0f19 !important;
 }
 
+/* Leaflet's own controls (basemap switcher, zoom) in the dark panel style of the rest of the map */
+.leaflet-control-layers,
+.leaflet-bar {
+  background: rgba(15, 23, 42, 0.9) !important;
+  border: 1px solid rgba(71, 85, 105, 0.8) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4) !important;
+  overflow: hidden;
+}
+.leaflet-control-layers { color: #e2e8f0; }
+.leaflet-control-layers-toggle { filter: invert(1) brightness(1.4); } /* the stock icon is dark grey on white */
+.leaflet-control-layers-separator { border-top-color: #334155 !important; }
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  background: transparent !important;
+  color: #e2e8f0 !important;
+  border-bottom-color: #334155 !important;
+}
+.leaflet-bar a:hover { background: rgba(51, 65, 85, 0.6) !important; }
+
 .glass-panel {
   background: rgba(15, 23, 42, 0.75);
   backdrop-filter: blur(16px);
@@ -71,4 +91,10 @@
   .leaflet-control-scale { display: none; }
   .leaflet-top.leaflet-left { left: 92px; top: -2px; } /* basemap switcher: between the Layers button and the top tabs */
   .leaflet-control-attribution { font-size: 8px; line-height: 1.25; max-height: 2.6em; overflow-y: auto; max-width: calc(100vw - 80px); }
+}
+
+/* desktop: the attribution sits in the bottom-right gap the time slider leaves (right 15.5rem), so it no longer
+   spans the map and covers the zoom-out button; the full list scrolls and is also under Data sources */
+@media (min-width: 768px) {
+  .leaflet-control-attribution { max-width: 14.5rem; max-height: 3.9em; overflow-y: auto; font-size: 9px; line-height: 1.3; }
 }

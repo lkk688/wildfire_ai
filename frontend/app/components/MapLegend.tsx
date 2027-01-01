@@ -7,6 +7,7 @@ import { LAYER_LEGENDS, LEGEND_ORDER, Swatch, bellwetherLegend } from '../lib/le
 import type { LayerState } from '../lib/api';
 import { WX_VARS, WxVar, gradientCss, legendPos } from '../lib/weatherVars';
 import { useGeoCatalog } from '../lib/geodata';
+import { PUBLIC_SITE } from '../lib/modules';
 
 function Mark({ s }: { s: Swatch }) {
   const shape = s.shape || 'box';
@@ -25,8 +26,9 @@ function Mark({ s }: { s: Swatch }) {
 
 // Legend for the layers that are currently switched on (colours match what the map draws).
 export default function MapLegend({ activeLayer, layers, layerStatus, wxField, geoLayers = [] }: { activeLayer: '1yr' | '5yr' | 'none'; layers: LayerToggles; layerStatus: Record<string, LayerState>; wxField: WxVar | 'none'; geoLayers?: string[] }) {
-  // collapsed at first on phones, where it would cover most of the map
-  const [open, setOpen] = useState(true);
+  // collapsed at first on phones, where it would cover most of the map, and on the public site, where the
+  // map itself should be the first thing people see (the header stays visible as the way in)
+  const [open, setOpen] = useState(!PUBLIC_SITE);
   useEffect(() => {
     if (window.innerWidth < 768) setOpen(false); // eslint-disable-line react-hooks/set-state-in-effect
   }, []);

@@ -3,6 +3,10 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, Database, Eye, Loader2 } from 'lucide-react';
 import { GEO_GROUPS, GeoLayer, useGeoCatalog } from '../lib/geodata';
+import { PUBLIC_SITE } from '../lib/modules';
+
+// Listed with the live layers above on the public site, so not repeated here
+const LISTED_ABOVE = PUBLIC_SITE ? new Set(['fhsz', 'buildings']) : new Set<string>();
 
 interface Props {
   geoLayers: string[];
@@ -15,18 +19,21 @@ interface Props {
 // Layers kept in the local California cache. Tiles come from /api/geodata/tiles (fetched from the public source the
 // first time a place is viewed, from disk afterwards).
 export default function DataLayersPanel({ geoLayers, setGeoLayers, geoOpacity, setGeoOpacity, mapZoom }: Props) {
-  const { layers, error } = useGeoCatalog();
-  const [open, setOpen] = useState<Record<string, boolean>>({ [GEO_GROUPS[0]]: true });
+  const { layers: all, error } = useGeoCatalog();
+  const layers = all.filter((l) => !LISTED_ABOVE.has(l.id));
+  // The public site starts with every group closed, which keeps the sidebar short
+  const [open, setOpen] = useState<Record<string, boolean>>(PUBLIC_SITE ? {} : { [GEO_GROUPS[0]]: true });
   const toggle = (id: string, on: boolean) => setGeoLayers((prev) => (on ? [...prev.filter((x) => x !== id), id] : prev.filter((x) => x !== id)));
   const groups = GEO_GROUPS.map((g) => [g, layers.filter((l) => l.group === g)] as [string, GeoLayer[]]).filter(([, ls]) => ls.length);
 
   return (
     <div id="data-layers-panel" className="space-y-2">
       <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 uppercase tracking-wider">
-        <Database className="w-4 h-4 text-sky-400" /> California data (local cache)
+        <Database className="w-4 h-4 text-sky-400" /> More California data layers
       </div>
       <p className="text-[11px] text-slate-400 -mt-1 leading-snug">
-        Statewide public layers stored on our server. Each tile is downloaded from its source once, then read from disk.
+        Statewide public datasets: fuels, terrain, modelled hazard, fire history and more. Turn one on to draw it on
+        the map; its legend appears with the others.
       </p>
       {error && <div className="text-[11px] text-rose-400">Catalog unavailable: {error}</div>}
       {!error && layers.length === 0 && (
