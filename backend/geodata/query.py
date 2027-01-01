@@ -15,6 +15,7 @@ from shapely.geometry import Point, box
 
 from backend.geodata import store, vectors
 from backend.geodata.catalog import RASTERS, VECTOR_LAYERS, layer
+from backend.geodata.catalog import available as catalog_available
 from backend.geodata.config import DERIVED
 
 _to3310 = Transformer.from_crs(4326, 3310, always_xy=True)
@@ -37,14 +38,7 @@ def _decode(spec, v):
 
 
 def _available(lid):
-    spec = layer(lid)
-    if spec["type"] == "raster" and spec["src"]["fetch"] == "local_file":
-        return (DERIVED / spec["src"]["file"]).exists()
-    if spec["type"] == "vector":
-        from pathlib import Path
-        p = Path(spec["path"])
-        return p.exists() or (lid == "buildings" and (p.parent / "buildings_ms").exists())
-    return True
+    return catalog_available(lid)
 
 
 def _raster_ids(layers):

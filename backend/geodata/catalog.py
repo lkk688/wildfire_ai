@@ -311,6 +311,17 @@ def min_zoom(spec, lat=37.0):
     return max(0, math.ceil(math.log2(156543.03 * math.cos(math.radians(lat)) / (coarsest * 2))))
 
 
+def available(lid):
+    """Whether a layer's data is built. Buildings are stored as a partitioned folder (buildings_ms/)."""
+    from pathlib import Path
+    from backend.geodata.config import DERIVED
+    spec = layer(lid)
+    if spec["type"] == "raster":
+        return (DERIVED / spec["src"]["file"]).exists() if spec["src"]["fetch"] == "local_file" else True
+    p = Path(spec["path"])
+    return p.exists() or (lid == "buildings" and (p.parent / "buildings_ms").exists())
+
+
 def catalog():
     """Public description of every layer (what the map and the agent see), with whether its data is built."""
     from backend.geodata.config import TILES
@@ -320,13 +331,6 @@ def catalog():
         p = _public(spec)
         if spec["type"] == "raster":
             p["cached_tiles_L0"] = sum(1 for _ in (TILES / lid / "L0").glob("*.tif")) if (TILES / lid / "L0").exists() else 0
-            if spec["src"]["fetch"] == "local_file":
-                from backend.geodata.config import DERIVED
-                p["available"] = (DERIVED / spec["src"]["file"]).exists()
-            else:
-                p["available"] = True
-        else:
-            from pathlib import Path
-            p["available"] = Path(spec["path"]).exists()
+        p["available"] = available(lid)
         out.append(p)
     return out
