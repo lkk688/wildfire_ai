@@ -8,7 +8,7 @@ import { WindParticles, ScalarField } from '../lib/windParticles';
 import { swrJSON, CacheMeta } from '../lib/cache';
 import { WeatherStore } from '../lib/weatherStore';
 import type { WxVar } from '../lib/weatherVars';
-import { hourColor, type FireSim } from './FireSimPanel';
+import { hourColor, fmtHa, ignitionOf, type FireSim } from './FireSimPanel';
 import type { FeatureCollection } from 'geojson';
 
 export type LayerToggles = {
@@ -54,6 +54,7 @@ interface MapViewProps {
   command?: MapCommand | null;
   onViewChange?: (v: { lat: number; lng: number; zoom: number }) => void; // after the map stops moving
   fireSim?: FireSim | null; // a simulated fire to draw (isochrones per hour)
+  rightInset?: number; // px covered by panels on the right (location card, assistant); fitting a fire keeps clear of it
 }
 
 const BUILDING_MIN_ZOOM = 15;
@@ -89,6 +90,7 @@ export default function MapView({
   command,
   onViewChange,
   fireSim,
+  rightInset = 0,
 }: MapViewProps) {
   const [map, setMap] = useState<L.Map | null>(null);
   const refs = useRef<Record<string, L.Layer | null>>({});
@@ -1010,8 +1012,10 @@ export default function MapView({
   }, [map]);
 
   const viewRef = useRef(onViewChange);
+  const rightInsetRef = useRef(rightInset); // read when a fire is fitted; panels opening later do not move the map
   useEffect(() => {
     viewRef.current = onViewChange;
+    rightInsetRef.current = rightInset;
   });
   useEffect(() => {
     if (!map) return;
@@ -1048,17 +1052,29 @@ export default function MapView({
       },
       onEachFeature: (f, l) =>
         l.bindTooltip(
-          `Simulated fire after ${fmt(f.properties?.hours, 1)} h: ${fmt(f.properties?.area_ha)} ha<br><i>Planning scenario, not a forecast</i>`,
+          `Simulated fire after ${fmt(f.properties?.hours, 1)} h: ${fmtHa(f.properties?.area_ha)} ha<br><i>Planning scenario, not a forecast</i>`,
           { sticky: true },
         ),
     });
     g.addTo(group);
-    L.circleMarker([fireSim.lat, fireSim.lng], { radius: 5, color: '#fff7ed', weight: 2, fillColor: '#dc2626', fillOpacity: 1 })
-      .bindTooltip('Simulated ignition point')
+    const ign = ignitionOf(fireSim);
+    if (ign.movedM > 0) {
+      // the picked point had no fuel: show it, and a dashed line to where the fire was started instead
+      const moved = `${Math.round(ign.movedM / 10) * 10} m`;
+      L.polyline([[fireSim.lat, fireSim.lng], [ign.lat, ign.lng]], { color: '#fde68a', weight: 1.5, dashArray: '4 4', interactive: false }).addTo(group);
+      L.circleMarker([fireSim.lat, fireSim.lng], { radius: 4, color: '#fde68a', weight: 2, fill: false })
+        .bindTooltip(`Point you picked: no burnable fuel here, so the fire starts ${moved} away`)
+        .addTo(group);
+    }
+    L.circleMarker([ign.lat, ign.lng], { radius: 5, color: '#fff7ed', weight: 2, fillColor: '#dc2626', fillOpacity: 1 })
+      .bindTooltip(ign.movedM > 0 ? 'Simulated ignition point (moved to the nearest burnable spot)' : 'Simulated ignition point')
       .addTo(group);
     setLayer('firesim', group);
-    const b = g.getBounds();
-    if (b.isValid()) map.fitBounds(b.pad(0.25), { maxZoom: 15 });
+    const b = g.getBounds().extend([fireSim.lat, fireSim.lng]);
+    // a small fire is only a few pixels at z15: allow up to z17; keep it clear of panels on the right (card, assistant)
+    const wide = window.matchMedia('(min-width: 768px)').matches;
+    const inset = wide ? Math.min(rightInsetRef.current, Math.max(0, map.getSize().x - 160)) : 0;
+    if (b.isValid()) map.fitBounds(b.pad(0.25), { maxZoom: 17, paddingTopLeft: [20, 20], paddingBottomRight: [inset + 20, 20] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, fireSim]);
 

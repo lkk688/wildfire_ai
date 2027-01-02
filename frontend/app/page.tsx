@@ -14,7 +14,7 @@ import MapLegend from './components/MapLegend';
 import TimeSlider from './components/TimeSlider';
 import PlaceSearch from './components/PlaceSearch';
 import AssistantPanel from './components/AssistantPanel';
-import FireSimPanel, { type FireSim, type FireSpreadData } from './components/FireSimPanel';
+import FireSimPanel, { ignitionOf, type FireSim, type FireSpreadData } from './components/FireSimPanel';
 import { useAssistant, notReadyMessage } from './lib/assistant';
 import { WeatherStore } from './lib/weatherStore';
 import type { WxVar } from './lib/weatherVars';
@@ -175,10 +175,18 @@ export default function Home() {
       layers: shown,
     };
     if (selected) data.selected = { lat: r4(selected.lat), lng: r4(selected.lng) };
-    if (fireSim) data.fire_simulation = { lat: r4(fireSim.lat), lng: r4(fireSim.lng), hours: fireSim.hours, burned_area_ha: fireSim.data?.burned_area_ha };
+    if (fireSim) {
+      const ign = ignitionOf(fireSim); // where the fire started (moved off unburnable ground if needed)
+      data.fire_simulation = { lat: r4(ign.lat), lng: r4(ign.lng), hours: fireSim.hours, burned_area_ha: fireSim.data?.burned_area_ha };
+      if (ign.movedM > 0) data.fire_simulation = { ...(data.fire_simulation as object), moved_m: Math.round(ign.movedM) };
+    }
     const where = selected ? `point ${selected.lat.toFixed(4)}, ${selected.lng.toFixed(4)}` : `${view.lat.toFixed(3)}, ${view.lng.toFixed(3)}`;
     setContext({ label: `${hazard === 'storm' ? 'Storm map' : 'Wildfire map'} at ${where} (zoom ${view.zoom})`, data });
   }, [setContext, view, layers, geoLayers, wxField, hazard, selected?.lat, selected?.lng, fireSim]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Desktop: width covered on the right by the location card (450 px) and the assistant panel (436 px), so a simulated
+  // fire is fitted into the part of the map that shows (MapView ignores it on phones).
+  const fitInset = (selectedCorridorData ? 450 : 0) + (assistant.open ? 436 : 0);
 
   const runFireSim = useCallback(
     async (hours: number) => {
@@ -341,6 +349,7 @@ export default function Home() {
               command={command}
               onViewChange={MODULES.assistant ? setView : undefined}
               fireSim={fireSim}
+              rightInset={fitInset}
             />}
 
             {fireSim && <FireSimPanel sim={fireSim} onClear={() => setFireSim(null)} />}
@@ -382,7 +391,7 @@ export default function Home() {
             <MapLegend activeLayer={activeLayer} layers={layers} layerStatus={layerStatus} wxField={wxField} geoLayers={geoLayers} />
 
             {/* First-time hint: the point query is the most useful thing on the map */}
-            {!selectedCorridorData && !hintDismissed && (
+            {!selectedCorridorData && !hintDismissed && !assistant.open && (
               <div id="map-hint" className="hidden md:flex absolute top-[120px] left-1/2 -translate-x-1/2 z-[500] items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-full bg-orange-500/95 text-white text-xs font-semibold shadow-xl pointer-events-auto">
                 <MousePointerClick className="w-4 h-4" />
                 <span>Click anywhere on the map to see everything known about that spot</span>
@@ -399,6 +408,7 @@ export default function Home() {
               storm={hazard === 'storm'}
               showPartner={activeLayer !== 'none'}
               fireSim={MODULES.assistant ? { run: runFireSim, busy: fireBusy, message: fireMsg } : undefined}
+              besideAssistant={assistant.open}
             />
 
             {/* Aggregated Top Risk Factors Bar Chart */}

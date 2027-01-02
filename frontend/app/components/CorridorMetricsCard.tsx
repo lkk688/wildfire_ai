@@ -13,6 +13,7 @@ interface CorridorMetricsCardProps {
   showPartner?: boolean; // the partner (Bellwether) row only while that layer is on
   // Fire-spread simulation through the AI assistant (needs a ForgeNGI sign-in); absent when the assistant is off
   fireSim?: { run: (hours: number) => void; busy: boolean; message: string | null };
+  besideAssistant?: boolean; // desktop: the assistant panel is open on the right, so sit to its left
 }
 
 const pct = (v: number | null | undefined, d = 3) => (v === null || v === undefined ? '—' : `${(v * 100).toFixed(d)}%`);
@@ -27,7 +28,7 @@ function Row({ icon, title, children, source }: { icon: React.ReactNode; title: 
   );
 }
 
-export default function CorridorMetricsCard({ data, onClose, storm = false, showPartner = true, fireSim }: CorridorMetricsCardProps) {
+export default function CorridorMetricsCard({ data, onClose, storm = false, showPartner = true, fireSim, besideAssistant = false }: CorridorMetricsCardProps) {
   // Replacement cost is an explicit user assumption (no parcel or assessor data is available).
   const [costPerSqft, setCostPerSqft] = useState<string>('');
   const [simHours, setSimHours] = useState<number>(6);
@@ -43,7 +44,7 @@ export default function CorridorMetricsCard({ data, onClose, storm = false, show
   const cost = parseFloat(costPerSqft);
 
   return (
-    <div className="absolute left-2 right-2 bottom-[76px] max-h-[58vh] md:left-auto md:bottom-auto md:top-5 md:right-5 md:w-[430px] md:max-h-[88vh] overflow-y-auto glass-panel rounded-2xl p-5 shadow-2xl z-30 border border-slate-700/80 space-y-2.5">
+    <div className={`absolute left-2 right-2 bottom-[76px] max-h-[58vh] md:left-auto md:bottom-auto ${besideAssistant ? 'md:top-[168px] md:right-[452px] md:max-h-[calc(100vh-192px)]' : 'md:top-5 md:right-5 md:max-h-[88vh]'} md:w-[430px] overflow-y-auto glass-panel rounded-2xl p-5 shadow-2xl z-30 border border-slate-700/80 space-y-2.5`}>
       <div className="flex items-center justify-between pb-2 border-b border-slate-800">
         <div className="flex items-center gap-2">
           {storm
