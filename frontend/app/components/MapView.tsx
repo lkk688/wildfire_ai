@@ -8,6 +8,8 @@ import { WindParticles, ScalarField } from '../lib/windParticles';
 import { swrJSON, CacheMeta } from '../lib/cache';
 import { WeatherStore } from '../lib/weatherStore';
 import type { WxVar } from '../lib/weatherVars';
+import { hourColor, type FireSim } from './FireSimPanel';
+import type { FeatureCollection } from 'geojson';
 
 export type LayerToggles = {
   perimeters: boolean;
@@ -50,6 +52,8 @@ interface MapViewProps {
   onZoomChange: (z: number) => void;
   rainHours: RainHours;
   command?: MapCommand | null;
+  onViewChange?: (v: { lat: number; lng: number; zoom: number }) => void; // after the map stops moving
+  fireSim?: FireSim | null; // a simulated fire to draw (isochrones per hour)
 }
 
 const BUILDING_MIN_ZOOM = 15;
@@ -83,6 +87,8 @@ export default function MapView({
   onZoomChange,
   rainHours,
   command,
+  onViewChange,
+  fireSim,
 }: MapViewProps) {
   const [map, setMap] = useState<L.Map | null>(null);
   const refs = useRef<Record<string, L.Layer | null>>({});
@@ -1002,6 +1008,59 @@ export default function MapView({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map]);
+
+  const viewRef = useRef(onViewChange);
+  useEffect(() => {
+    viewRef.current = onViewChange;
+  });
+  useEffect(() => {
+    if (!map) return;
+    const report = () => {
+      const c = map.getCenter();
+      viewRef.current?.({ lat: c.lat, lng: c.lng, zoom: map.getZoom() });
+    };
+    report();
+    map.on('moveend', report);
+    return () => {
+      map.off('moveend', report);
+    };
+  }, [map]);
+
+  // ---------------------------------------------------------------- Simulated fire (planning scenario)
+  useEffect(() => {
+    if (!map) return;
+    const iso = fireSim?.data?.isochrones;
+    if (!fireSim || !iso?.features?.length) {
+      setLayer('firesim', null);
+      return;
+    }
+    const hoursOf = (f?: { properties?: { hours?: number } | null }) => f?.properties?.hours ?? 0;
+    const feats = [...iso.features].sort((a, b) => hoursOf(a) - hoursOf(b));
+    const n = feats.length;
+    const rank = new Map<number, number>(feats.map((f, i) => [hoursOf(f), i]));
+    const group = L.layerGroup();
+    // largest (latest) first, so the earlier hours draw on top of it
+    const drawOrder: FeatureCollection = { type: 'FeatureCollection', features: [...feats].reverse() };
+    const g = L.geoJSON(drawOrder, {
+      style: (f) => {
+        const col = hourColor(rank.get(hoursOf(f)) ?? 0, n);
+        return { color: col, weight: 1.5, fillColor: col, fillOpacity: 0.35 };
+      },
+      onEachFeature: (f, l) =>
+        l.bindTooltip(
+          `Simulated fire after ${fmt(f.properties?.hours, 1)} h: ${fmt(f.properties?.area_ha)} ha<br><i>Planning scenario, not a forecast</i>`,
+          { sticky: true },
+        ),
+    });
+    g.addTo(group);
+    L.circleMarker([fireSim.lat, fireSim.lng], { radius: 5, color: '#fff7ed', weight: 2, fillColor: '#dc2626', fillOpacity: 1 })
+      .bindTooltip('Simulated ignition point')
+      .addTo(group);
+    setLayer('firesim', group);
+    const b = g.getBounds();
+    if (b.isValid()) map.fitBounds(b.pad(0.25), { maxZoom: 15 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, fireSim]);
 
   // ---------------------------------------------------------------- Click: point query
   useEffect(() => {

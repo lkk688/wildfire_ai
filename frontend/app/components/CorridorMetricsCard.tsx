@@ -11,6 +11,8 @@ interface CorridorMetricsCardProps {
   onClose: () => void;
   storm?: boolean;
   showPartner?: boolean; // the partner (Bellwether) row only while that layer is on
+  // Fire-spread simulation through the AI assistant (needs a ForgeNGI sign-in); absent when the assistant is off
+  fireSim?: { run: (hours: number) => void; busy: boolean; message: string | null };
 }
 
 const pct = (v: number | null | undefined, d = 3) => (v === null || v === undefined ? '—' : `${(v * 100).toFixed(d)}%`);
@@ -25,9 +27,10 @@ function Row({ icon, title, children, source }: { icon: React.ReactNode; title: 
   );
 }
 
-export default function CorridorMetricsCard({ data, onClose, storm = false, showPartner = true }: CorridorMetricsCardProps) {
+export default function CorridorMetricsCard({ data, onClose, storm = false, showPartner = true, fireSim }: CorridorMetricsCardProps) {
   // Replacement cost is an explicit user assumption (no parcel or assessor data is available).
   const [costPerSqft, setCostPerSqft] = useState<string>('');
+  const [simHours, setSimHours] = useState<number>(6);
   if (!data) return null;
   const { center } = data;
   const err = (k: string) => data.errors?.[k];
@@ -64,6 +67,36 @@ export default function CorridorMetricsCard({ data, onClose, storm = false, show
         </div>
         <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800"><X className="w-4 h-4" /></button>
       </div>
+
+      {fireSim && !storm && (
+        <div id="fire-sim-row" className="p-2.5 rounded-xl bg-orange-500/10 border border-orange-500/30 space-y-1.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              id="fire-sim-run"
+              onClick={() => fireSim.run(simHours)}
+              disabled={fireSim.busy}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 disabled:opacity-60 text-white text-xs font-bold cursor-pointer disabled:cursor-wait"
+            >
+              {fireSim.busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Flame className="w-3.5 h-3.5" />}
+              {fireSim.busy ? 'Simulating…' : 'Simulate a fire from here'}
+            </button>
+            <label className="text-[11px] text-slate-300 flex items-center gap-1">
+              for
+              <select
+                id="fire-sim-hours"
+                value={simHours}
+                onChange={(e) => setSimHours(Number(e.target.value))}
+                disabled={fireSim.busy}
+                className="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-slate-100"
+              >
+                {[1, 3, 6, 12].map((h) => <option key={h} value={h}>{h} h</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="text-[10px] text-slate-400">Planning scenario, not a forecast. Needs a ForgeNGI sign-in in the AI assistant.</div>
+          {fireSim.message && <div id="fire-sim-message" className="text-[11px] text-amber-200">{fireSim.message}</div>}
+        </div>
+      )}
 
       {/* Storm hazards load on their own, without waiting for the slower location query */}
       <StormAtPoint key={`storm-${center.lat},${center.lng}`} lat={center.lat} lng={center.lng} />

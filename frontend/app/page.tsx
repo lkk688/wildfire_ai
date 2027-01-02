@@ -13,6 +13,9 @@ import GuideModal from './components/GuideModal';
 import MapLegend from './components/MapLegend';
 import TimeSlider from './components/TimeSlider';
 import PlaceSearch from './components/PlaceSearch';
+import AssistantPanel from './components/AssistantPanel';
+import FireSimPanel, { type FireSim, type FireSpreadData } from './components/FireSimPanel';
+import { useAssistant, notReadyMessage } from './lib/assistant';
 import { WeatherStore } from './lib/weatherStore';
 import type { WxVar } from './lib/weatherVars';
 import { REGIONS } from './lib/api';
@@ -77,6 +80,14 @@ export default function Home() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [hintDismissed, setHintDismissed] = useState(false);
   const GUIDE_KEY = 'wildfire_ai_guide_seen_v1';
+  // ForgeNGI AI assistant (module "assistant"): what the map shows goes to it; the fire simulation runs through it
+  const assistant = useAssistant();
+  const [view, setView] = useState<{ lat: number; lng: number; zoom: number } | null>(null);
+  const [fireSim, setFireSim] = useState<FireSim | null>(null);
+  const [fireBusy, setFireBusy] = useState(false);
+  const [fireMsg, setFireMsg] = useState<string | null>(null);
+  const lastPick = React.useRef('');
+  const selected: { lat: number; lng: number } | null = selectedCorridorData?.center ?? null;
   // Switch between the wildfire and the storm & flood view: a preset of layers and a map scale that suits it.
   const setHazard = useCallback(
     (h: Hazard) => {
@@ -149,6 +160,53 @@ export default function Home() {
     setReady(true);
   }, []);
 
+  // Tell the assistant what the page shows after the map stops, a place is picked or a layer changes.
+  // Partner (Bellwether) data is never part of it.
+  const { setContext } = assistant;
+  useEffect(() => {
+    if (!MODULES.assistant || !view) return;
+    const on = Object.entries(layers).filter(([, v]) => v).map(([k]) => k);
+    const shown = [...on, ...geoLayers, ...(wxField !== 'none' ? [`weather_${wxField}`] : [])];
+    const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
+    const data: Record<string, unknown> = {
+      map: hazard === 'storm' ? 'storm and flood' : 'wildfire',
+      center: { lat: r4(view.lat), lng: r4(view.lng) },
+      zoom: view.zoom,
+      layers: shown,
+    };
+    if (selected) data.selected = { lat: r4(selected.lat), lng: r4(selected.lng) };
+    if (fireSim) data.fire_simulation = { lat: r4(fireSim.lat), lng: r4(fireSim.lng), hours: fireSim.hours, burned_area_ha: fireSim.data?.burned_area_ha };
+    const where = selected ? `point ${selected.lat.toFixed(4)}, ${selected.lng.toFixed(4)}` : `${view.lat.toFixed(3)}, ${view.lng.toFixed(3)}`;
+    setContext({ label: `${hazard === 'storm' ? 'Storm map' : 'Wildfire map'} at ${where} (zoom ${view.zoom})`, data });
+  }, [setContext, view, layers, geoLayers, wxField, hazard, selected?.lat, selected?.lng, fireSim]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const runFireSim = useCallback(
+    async (hours: number) => {
+      if (!selected) return;
+      const why = notReadyMessage(assistant.state, assistant.tools, 'fire_spread');
+      if (why) {
+        assistant.show(); // sign-in happens in the assistant window
+        setFireMsg(why);
+        return;
+      }
+      setFireBusy(true);
+      setFireMsg(null);
+      const at = { lat: selected.lat, lng: selected.lng };
+      const { body } = await assistant.call('fire_spread', { lat: at.lat, lng: at.lng, hours });
+      setFireBusy(false);
+      const data = body?.ok ? (body.data as FireSpreadData | undefined) : undefined;
+      if (data?.isochrones) {
+        setFireSim({ ...at, hours, data });
+        setFireMsg(null);
+        // phones: the location card covers the map; close it so the simulated fire shows (tap the map to reopen)
+        if (window.matchMedia('(max-width: 767px)').matches) setSelectedCorridorData(null);
+      } else {
+        setFireMsg(body?.error?.message || 'The simulation did not return a result.');
+      }
+    },
+    [assistant, selected?.lat, selected?.lng], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
   const updateStatus = useCallback(
     (id: string, s: LayerState) => setLayerStatus((prev) => ({ ...prev, [id]: s })),
     [],
@@ -189,6 +247,22 @@ export default function Home() {
           <span className="hidden md:inline">VLM Evaluation (held-out fires)</span>
           <span className="md:hidden">AI eval</span>
         </button>
+        )}
+
+        {MODULES.assistant && (
+          <button
+            id="nav-btn-assistant"
+            onClick={() => (assistant.open ? assistant.setOpen(false) : assistant.show())}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+              assistant.open ? 'bg-amber-500/20 text-amber-200' : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+            }`}
+            title="Ask the ForgeNGI AI assistant about this map"
+            aria-expanded={assistant.open}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            <span className="hidden md:inline">AI assistant</span>
+            <span className="md:hidden">AI</span>
+          </button>
         )}
 
         <button
@@ -246,6 +320,12 @@ export default function Home() {
               layers={layers}
               opacity={opacity}
               onSelectLocation={(data) => {
+                // a new place clears the simulation message; the same place finishing its query does not
+                const pick = data?.center ? `${data.center.lat},${data.center.lng}` : '';
+                if (pick !== lastPick.current) {
+                  lastPick.current = pick;
+                  setFireMsg(null);
+                }
                 setSelectedCorridorData(data);
                 setHintDismissed(true);
               }}
@@ -259,7 +339,11 @@ export default function Home() {
               onZoomChange={setMapZoom}
               rainHours={rainHours}
               command={command}
+              onViewChange={MODULES.assistant ? setView : undefined}
+              fireSim={fireSim}
             />}
+
+            {fireSim && <FireSimPanel sim={fireSim} onClear={() => setFireSim(null)} />}
 
             {/* Phones: open the sidebar */}
             <button
@@ -314,6 +398,7 @@ export default function Home() {
               onClose={() => setSelectedCorridorData(null)}
               storm={hazard === 'storm'}
               showPartner={activeLayer !== 'none'}
+              fireSim={MODULES.assistant ? { run: runFireSim, busy: fireBusy, message: fireMsg } : undefined}
             />
 
             {/* Aggregated Top Risk Factors Bar Chart */}
@@ -354,6 +439,8 @@ export default function Home() {
           closeGuide();
         }}
       />
+
+      {MODULES.assistant && <AssistantPanel assistant={assistant} />}
 
       {/* Floating AI Hazard Copilot (Accessible in both Map and Vision modes) */}
       {MODULES.copilot && <AICopilotDrawer selectedRegion={selectedRegion} />}

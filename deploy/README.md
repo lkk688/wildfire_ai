@@ -28,9 +28,14 @@ The app is split into modules that each deployment switches on or off. Set the s
 | `copilot` | AI Hazard Copilot; calls a paid language-model API, capped per visitor and per day | your choice |
 | `partner` | Bellwether partner data | **never** |
 | `vision` | VLM evaluation view; calls paid vision models | off for now |
+| `assistant` | AI assistant window embedded from forgengi.org, and the fire-spread button that runs through it (frontend only) | your choice |
 
 The API of a module that is off answers 404, and its tab, buttons and texts are left out of the site. With no list set
-(a developer machine) everything is on.
+(a developer machine) everything is on except `assistant`.
+
+`assistant` works only on a `*.forgengi.org` address (the window keeps its sign-in in forgengi.org storage). If the
+site sends a Content-Security-Policy, it must allow `frame-src https://forgengi.org`. The window is loaded only when a
+visitor opens it. On a developer machine, point `NEXT_PUBLIC_ASSISTANT_ORIGIN` at a local assistant to switch it on.
 
 ## Server
 
