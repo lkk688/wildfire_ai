@@ -269,6 +269,13 @@ def get_weather_alerts(area: str = Query("CA", pattern="^[A-Z]{2}$")):
 
 
 @app.on_event("startup")
+def _start_memory_trim():
+    """Give freed memory back to the system every 5 minutes (backend/memory.py); MEMORY_TRIM=0 switches it off."""
+    from backend import memory
+    memory.start_background()
+
+
+@app.on_event("startup")
 def _start_storm_ingest():
     """Keep the MRMS observed-rainfall grids current (backend/storm.py); set STORM_INGEST=0 to switch off."""
     if os.environ.get("STORM_INGEST", "1") != "0":

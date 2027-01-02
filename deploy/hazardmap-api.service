@@ -8,6 +8,8 @@ Wants=network-online.target
 User=hazardmap
 WorkingDirectory=/srv/hazardmap/app
 EnvironmentFile=/etc/hazardmap/hazardmap.env
+# Fewer glibc malloc arenas: with many threads each keeps its own freed memory and the process keeps growing
+Environment=MALLOC_ARENA_MAX=2
 # One process: the NOAA weather ingest runs as a background thread in it, and the request limits and caches are
 # per process. Requests are served by its thread pool.
 ExecStart=/srv/hazardmap/venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1 --timeout-keep-alive 30

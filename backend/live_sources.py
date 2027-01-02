@@ -46,8 +46,9 @@ CA_BBOX = (-124.5, 32.4, -114.1, 42.1)  # min_lon, min_lat, max_lon, max_lat
 Bbox = Tuple[float, float, float, float]
 
 # ----------------------------------------------------------------------------- caching and status
-_cache: Dict[str, Tuple[float, Any]] = {}
+_cache: Dict[str, Tuple[float, Any, float]] = {}   # key -> (fetched, value, seconds to keep)
 _lock = threading.Lock()
+CACHE_MAX = 5000      # entries; each map click adds a few, so old ones must go
 STATUS: Dict[str, Dict[str, Any]] = {}
 
 
@@ -78,12 +79,25 @@ def cached(source: str, ttl: int, stale_max: int = 0) -> Callable:
                 STATUS[source] = {"ok": False, "checked_at": _now_iso(), "error": err}
                 raise
             with _lock:
-                _cache[key] = (time.time(), val)
+                _cache[key] = (time.time(), val, max(ttl, stale_max))
+                if len(_cache) > CACHE_MAX:
+                    _prune()
             STATUS[source] = {"ok": True, "checked_at": _now_iso(), "error": None}
             return val
         wrapper.__name__ = fn.__name__
         return wrapper
     return deco
+
+
+def _prune() -> None:
+    """Drop entries past their keep time, then the oldest, down to 3/4 of CACHE_MAX. Caller holds _lock."""
+    now = time.time()
+    for k in [k for k, v in _cache.items() if now - v[0] > v[2]]:
+        del _cache[k]
+    extra = len(_cache) - CACHE_MAX * 3 // 4
+    if extra > 0:
+        for k, _v in sorted(_cache.items(), key=lambda kv: kv[1][0])[:extra]:
+            del _cache[k]
 
 
 def _iso(ts: float) -> str:

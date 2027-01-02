@@ -1,14 +1,16 @@
 """
 Statewide vector layers: ingest (from ArcGIS feature services and the local Microsoft footprints), spatial queries,
 and drawing into map tiles. Stored as GeoParquet in EPSG:4326 under VECTORS. Building footprints (about 11 million)
-are split into 0.25-degree partitions so a query reads only the files it needs; the other layers are loaded once
-into memory with a spatial index.
+are split into 0.25-degree partitions so a query reads only the files it needs. The other layers are single files
+sorted along a Hilbert curve in row groups of ROW_GROUP features, so a bbox read skips the row groups outside it;
+nothing is kept in memory between requests (a whole layer can take 2 GB as shapely objects).
 """
 import json
 import logging
 import math
 import threading
 import time
+from contextlib import nullcontext
 from functools import lru_cache
 
 import geopandas as gpd
@@ -17,12 +19,16 @@ import pandas as pd
 import requests
 from shapely.geometry import box
 
+from backend import memory
 from backend.geodata.catalog import VECTOR_LAYERS, layer
 from backend.geodata.config import RAW, UA, VECTORS
 
 log = logging.getLogger("geodata")
 CA_BBOX = (-124.6, 32.4, -114.0, 42.1)
 PART = 0.25  # degrees, building partitions
+ROW_GROUP = 1000          # features per parquet row group in the single-file layers
+BIG_DEG2 = 0.5            # a bbox larger than this (square degrees) is a big read: one at a time, then memory trimmed
+BUILDINGS_MAX_DEG2 = 0.1  # largest bbox for buildings (about 35 x 35 km); footprints are dense
 
 
 # ----------------------------------------------------------------------------- ingest
@@ -74,18 +80,35 @@ def _clean(g):
     return g
 
 
+def _write(p, g):
+    """Hilbert-curve order + small row groups with a bbox column, so a bbox read touches only nearby row groups."""
+    g = g.iloc[np.argsort(g.geometry.hilbert_distance(total_bounds=CA_BBOX).values, kind="stable")]
+    tmp = p.with_suffix(".parquet.tmp")
+    g.to_parquet(tmp, write_covering_bbox=True, row_group_size=ROW_GROUP)
+    tmp.replace(p)
+
+
 def _save(lid, g):
     VECTORS.mkdir(parents=True, exist_ok=True)
     p = VECTORS / VECTOR_LAYERS[lid]["file"]
-    g = g.to_crs(4326)
-    # spatial ordering + small row groups so bbox reads prune well
-    c = g.geometry.representative_point()
-    g = g.iloc[np.lexsort((np.floor(c.x / 0.1), np.floor(c.y / 0.1)))]
-    g.to_parquet(p, write_covering_bbox=True, row_group_size=20000)
+    _write(p, g.to_crs(4326))
     (p.with_suffix(".meta.json")).write_text(json.dumps({"features": len(g), "built_utc": time.strftime(
         "%Y-%m-%dT%H:%M:%SZ", time.gmtime())}))
     load.cache_clear()
     return len(g)
+
+
+def regroup(lid):
+    """Rewrite an existing single-file layer in the current order and row-group size (no download)."""
+    import pyarrow.parquet as pq
+    from pathlib import Path
+    p = Path(layer(lid)["path"])
+    md = pq.ParquetFile(p).metadata
+    if md.num_row_groups and md.num_rows / md.num_row_groups <= ROW_GROUP and b"covering" in md.metadata.get(b"geo", b""):
+        return False
+    _write(p, gpd.read_parquet(p))
+    trim()
+    return True
 
 
 CF = "https://services1.arcgis.com/jUJYIo9tSA7EHvfZ/arcgis/rest/services"
@@ -208,11 +231,19 @@ INGEST = {"fhsz": ingest_fhsz, "fire_history": ingest_fire_history, "ignitions":
 
 # ----------------------------------------------------------------------------- query
 _load_lock = threading.Lock()
+_big = threading.RLock()   # big reads one at a time (re-entrant: draw() holds it around its query())
+trim = memory.trim
 
 
-@lru_cache(maxsize=16)
+def _deg2(bbox):
+    w, s, e, n = bbox
+    return max(e - w, 0) * max(n - s, 0)
+
+
+@lru_cache(maxsize=2)
 def load(lid):
-    """Whole layer in EPSG:4326 with its spatial index (not for buildings)."""
+    """Whole layer in EPSG:4326 with its spatial index (not for buildings). For offline scripts only: the server
+    reads by bbox through query()."""
     spec = layer(lid)
     with _load_lock:
         g = gpd.read_parquet(spec["path"])
@@ -221,9 +252,20 @@ def load(lid):
 
 
 def query(lid, bbox, limit=None):
-    """Features intersecting bbox (lon/lat), EPSG:4326."""
+    """Features intersecting bbox (lon/lat), EPSG:4326. Read from disk each time; big boxes one at a time."""
+    big = _deg2(bbox) > BIG_DEG2
+    with _big if big else nullcontext():
+        g = _query(lid, bbox, limit)
+    if big:
+        trim()
+    return g
+
+
+def _query(lid, bbox, limit=None):
     w, s, e, n = bbox
     if lid == "buildings":
+        if _deg2(bbox) > BUILDINGS_MAX_DEG2:
+            raise ValueError("The area is too large for building footprints; use a smaller box (about 35 km).")
         parts = []
         d = VECTORS / "buildings_ms"
         for kx in range(math.floor(w / PART) - 1, math.floor(e / PART) + 1):
@@ -235,10 +277,9 @@ def query(lid, bbox, limit=None):
         g = gpd.GeoDataFrame(g, geometry="geometry", crs=4326)
         g = g[g.intersects(box(w, s, e, n))]
     else:
-        g = load(lid)
-        idx = g.sindex.query(box(w, s, e, n), predicate="intersects")
-        g = g.iloc[np.sort(idx)]
-    return g.head(limit) if limit else g
+        g = gpd.read_parquet(layer(lid)["path"], bbox=(w, s, e, n))
+        g = g[g.intersects(box(w, s, e, n))]
+    return g.head(limit).copy() if limit else g
 
 
 # ----------------------------------------------------------------------------- drawing into a web tile
@@ -263,7 +304,6 @@ def _color(spec, row):
 
 def draw(lid, z, x, y, size=256):
     """RGBA PIL image of the layer on web-mercator tile z/x/y, or None when nothing is there."""
-    from PIL import Image, ImageDraw
     spec = layer(lid)
     if z < spec.get("min_zoom", 0):
         return None
@@ -273,7 +313,18 @@ def draw(lid, z, x, y, size=256):
     nlat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y / n))))
     slat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + 1) / n))))
     pad = (e - w) * 0.02
-    g = query(lid, (w - pad, slat - pad, e + pad, nlat + pad))
+    bbox = (w - pad, slat - pad, e + pad, nlat + pad)
+    if _deg2(bbox) <= BIG_DEG2:
+        return _draw(lid, spec, g=query(lid, bbox), z=z, x=x, y=y, size=size)
+    with _big:  # a low-zoom tile reads much of the layer: one at a time, memory back afterwards
+        img = _draw(lid, spec, g=query(lid, bbox), z=z, x=x, y=y, size=size)
+    trim()
+    return img
+
+
+def _draw(lid, spec, g, z, x, y, size):
+    from PIL import Image, ImageDraw
+    n = 2 ** z
     if g.empty:
         return None
     g = g.to_crs(3857)

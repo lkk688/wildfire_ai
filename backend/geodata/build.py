@@ -2,6 +2,7 @@
 Build and warm the California cache.
 
     python -m backend.geodata.build vectors [fhsz fire_history ignitions treatments buildings]
+    python -m backend.geodata.build regroup [fhsz ...]      # rewrite vector files for bbox reads (no download)
     python -m backend.geodata.build gridmet                 # fire-weather layers from raw/gridmet/*.nc
     python -m backend.geodata.build prefetch fuel_model burn_probability ... [--workers 8]
     python -m backend.geodata.build prefetch --all          # every layer marked prefetch=True
@@ -16,6 +17,7 @@ import argparse
 import json
 import logging
 import time
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import numpy as np
@@ -186,7 +188,7 @@ def status():
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["vectors", "gridmet", "prefetch", "pyramid", "status"])
+    ap.add_argument("cmd", choices=["vectors", "regroup", "gridmet", "prefetch", "pyramid", "status"])
     ap.add_argument("names", nargs="*")
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--workers", type=int, default=8)
@@ -200,6 +202,15 @@ def main():
             for lid in VECTOR_LAYERS:
                 if lid.startswith(k) or (k == "buildings" and lid == "buildings"):
                     render.clear_png(lid)
+    elif a.cmd == "regroup":  # rewrite the single-file vector layers for bbox reads (no download, no tile change)
+        from backend.geodata import vectors
+        for lid in a.names or [k for k in VECTOR_LAYERS if k != "buildings"]:
+            if not Path(layer(lid)["path"]).exists():
+                log.info("%s: not built, skipped", lid)
+                continue
+            t = time.time()
+            done = vectors.regroup(lid)
+            log.info("%s: %s (%.0f s)", lid, "rewritten" if done else "already in the current layout", time.time() - t)
     elif a.cmd == "gridmet":
         build_gridmet()
     elif a.cmd in ("prefetch", "pyramid"):

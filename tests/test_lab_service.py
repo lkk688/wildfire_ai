@@ -464,3 +464,10 @@ def test_each_call_is_logged(client, monkeypatch):
         lg.removeHandler(h)
     assert re.fullmatch(r"tool=home_hardening status=200 ms=\d+ request_id=req-123", seen[0]), seen
     assert re.fullmatch(r"tool=home_hardening status=401 ms=\d+ request_id=req_456", seen[1]), seen
+
+
+def test_buildings_radius_is_capped(client, monkeypatch):
+    install_fakes(monkeypatch)
+    r = post(client, "layer_features", {**P, "layer": "buildings", "radius_m": 20000})
+    assert r.status_code == 422 and "radius_m" in r.json()["error"]["message"]
+    assert post(client, "layer_features", {**P, "layer": "buildings", "radius_m": 5000}).status_code == 200

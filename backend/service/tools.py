@@ -455,15 +455,19 @@ def layer_values(a):
     return ToolResult(d, _layer_sources(d), "Dataset editions are given per source (edition).", brief)
 
 
+BUILDINGS_MAX_RADIUS_M = 5000   # footprints are dense: a 20 km radius in a city is hundreds of thousands
+
+
 @tool("layer_features", summary="Vector features near a point: ignitions, past fires, treatments, buildings.",
       description="Features of one vector data layer within radius_m of a point, nearest first, with their "
                   "attributes (no geometry): 'ignitions' (wildfire origins since 1992 with cause and size), "
                   "'fire_history' (CAL FIRE perimeters since 1950), 'fhsz' (hazard zones), 'treatments_calfire', "
-                  "'treatments_rx', 'treatments_calvtp', 'treatments_federal' (fuel treatments) or 'buildings'.",
+                  "'treatments_rx', 'treatments_calvtp', 'treatments_federal' (fuel treatments) or 'buildings' "
+                  "(radius_m at most 5000 for buildings).",
       params={"lat": LAT, "lng": LNG,
               "layer": {"type": "string", "enum": VECTOR_IDS, "description": "Vector layer id."},
               "radius_m": {"type": "number", "minimum": 10, "maximum": 20000, "default": 2000,
-                           "description": "Search radius in metres."},
+                           "description": "Search radius in metres (at most 5000 for buildings)."},
               "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 50,
                         "description": "Most features to return, nearest first."}},
       required=["lat", "lng", "layer"],
@@ -472,6 +476,9 @@ def layer_values(a):
 def layer_features(a):
     from backend import geodata
     in_california(a["lat"], a["lng"])
+    if a["layer"] == "buildings" and float(a["radius_m"]) > BUILDINGS_MAX_RADIUS_M:
+        raise ToolError("invalid_input", f"radius_m is at most {BUILDINGS_MAX_RADIUS_M} for buildings "
+                                         "(footprints are dense); use a smaller radius.")
     d = upstream("A data-layer source", geodata.features, a["layer"], lon=a["lng"], lat=a["lat"],
                  radius_m=float(a["radius_m"]), limit=int(a["limit"]))
     srcs = [{"name": d.get("source"), "url": None, "time": None, "edition": d.get("date")}] if d.get("source") else []

@@ -89,6 +89,17 @@ sudo systemctl restart hazardmap-api hazardmap-web
 Stop the website service before building and start it after; building under a running site serves a page without
 styles for a moment.
 
+Vector layers built before 2027-01 are in the old file layout (large row groups, no Hilbert order). The backend
+reads them by bbox either way, but much faster after a one-time rewrite, with no download and no tile change (about
+10 s, peak about 3 GB, so run it while memory is free):
+
+```bash
+sudo -u hazardmap /srv/hazardmap/venv/bin/python -m backend.geodata.build regroup
+```
+
+Memory: the backend keeps no whole vector layer in memory, gives freed memory back every 5 minutes and after big
+reads (`MEMORY_TRIM=0` switches the timer off), and runs with `MALLOC_ARENA_MAX=2` (in the unit file).
+
 ## Housekeeping
 
 The backend writes overlay images to `backend/static/` and FEMA tiles to `backend/cache/fema_nfhl/`. Both refill on
